@@ -7,11 +7,13 @@ const NAV={
  sound:line('<path d="M4 9h4l5-4v14l-5-4H4zM16 8c2.3 2 2.3 6 0 8M18.6 5.8c3.4 3.4 3.4 9 0 12.4"/>'),
  music:line('<path d="M9 17V5l11-2v12M9 8l11-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/>'),
  next:line('<path d="m9 6 6 6-6 6"/>'),
+ gear:line('<path d="M12 8.3a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4zM10.4 2h3.2l.6 3 2 .8 2.6-1.6 2.3 2.3-1.6 2.6.8 2 3 .6v3.2l-3 .6-.8 2 1.6 2.6-2.3 2.3-2.6-1.6-2 .8-.6 3h-3.2l-.6-3-2-.8-2.6 1.6-2.3-2.3 1.6-2.6-.8-2-3-.6v-3.2l3-.6.8-2L2.9 6.5l2.3-2.3 2.6 1.6 2-.8z" transform="translate(1 1) scale(.91)"/>'),
  back:line('<path d="m14.5 6-6 6 6 6"/>'),
  };
 const ART=new Set(["towel","heart","bubbles","water","blanket","toy","teacher","gift","spot","tissue","pillow","note","badge","book","shade","lantern","breath","foodcard","tap","flower","head","nose","throat","belly","eyes","ear","teeth","arm","paw","knee","foot","ankle","back","tail"]);
 const prop=id=>'<img class="prop-art" src="assets/props-v4/'+id+'.webp" alt="" aria-hidden="true" draggable="false" decoding="async">';
 const icon=id=>NAV[id]||prop(id==="rain"?"towel":id==="cheer"?"badge":ART.has(id)?id:"heart");
+const ui=id=>'<img class="ui-art" alt="" aria-hidden="true" draggable="false" src="assets/storybook-v5/ui-'+id+'.webp">';
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 let storeKey="seyeon.hospital.local.v1";
 let persisted={album:{},active:null,voice:true,music:false};
@@ -30,13 +32,13 @@ const category=(s)=>s.category||"daily";
 let currentCategory=null,albumFriend="all",homeMode="friends";
 function labelCat(c){return CATS[c]?.[0]||"일상 돌봄"}
 function categoryStrip(){return '<section class="category-panel"><div class="section-caption"><h2>어디가 불편할까?</h2><span>'+total()+'가지 이야기</span></div><div class="category-grid">'+Object.entries(CATS).map(([c,a])=>'<button class="category-card" data-category="'+c+'" style="--case-color:'+a[2]+'"><span class="category-icon">'+svg(a[1])+'</span><span><b>'+a[0]+'</b><small>'+ALL().filter(x=>category(x.s)===c).length+'가지</small></span></button>').join("")+'</div></section>'}
-function caseCard(f,s,withFriend=false){const done=Boolean(persisted.album[key(f,s)]);const a=CATS[category(s)];return '<button class="story-btn case-card" data-case="'+key(f,s)+'" style="--case-color:'+a[2]+'"><span class="button-icon">'+(s.area?prop(s.area):svg(s.icon))+'</span><span class="button-copy"><span class="case-chip">'+labelCat(category(s))+(s.area?' · '+AREA[s.area]:'')+'</span><b>'+esc((withFriend?f.name+' · ':'')+s.title)+'</b><small>'+esc(s.brief)+'</small></span><span class="case-status">'+(done?'★':'›')+'</span></button>'}
-function categoryPage(){const a=CATS[currentCategory],cases=ALL().filter(x=>category(x.s)===currentCategory);view.innerHTML='<section class="category-title" style="--case-color:'+a[2]+'"><span>'+svg(a[1])+'</span><div><h2>'+a[0]+'</h2><p>친구들의 이야기를 골라요 · '+cases.length+'가지</p></div></section><section class="story-list">'+cases.map(({f,s})=>caseCard(f,s,true)).join("")+'</section>'+btn("마을로","back",'data-action="home"',"back-btn")}
+function caseCard(f,s,withFriend=false){const done=Boolean(persisted.album[key(f,s)]);const a=CATS[category(s)];return '<button class="story-btn case-card" data-case="'+key(f,s)+'" style="--case-color:'+a[2]+'"><span class="button-icon">'+(s.area?prop(s.area):svg(s.icon))+'</span><span class="button-copy"><span class="case-chip">'+labelCat(category(s))+(s.area?' · '+AREA[s.area]:'')+'</span><b>'+esc((withFriend?f.name+' · ':'')+s.title)+'</b><small>'+esc(s.brief)+'</small></span><span class="case-status">'+(done?ui("star"):svg("next"))+'</span></button>'}
+function categoryPage(){const a=CATS[currentCategory],cases=ALL().filter(x=>category(x.s)===currentCategory);view.innerHTML='<section class="category-title" style="--case-color:'+a[2]+'"><span>'+svg(a[1])+'</span><div><h2>'+a[0]+'</h2><p>친구들의 이야기를 골라요 · '+cases.length+'가지</p></div></section><section class="story-list">'+cases.map(({f,s})=>caseCard(f,s,true)).join("")+'</section>'+btn("증상 다시 고르기","back",'data-action="browse-symptoms"',"back-btn")}
 
 function save(){try{localStorage.setItem(storeKey,JSON.stringify(persisted));}catch{}}
 function svg(id){return icon(id);}
 function floral(n){return '<div class="flowers" aria-label="꽃 '+n+'개 완성, 모두 3개">'+[0,1,2].map(i=>'<span class="'+(i<n?'bloom':'seed')+'">'+icon("flower")+'</span>').join("")+'</div>'}
-function animal(f,mood="idle",extra=""){return '<img alt="'+esc(f.name)+' '+esc(f.species)+'" class="animal '+extra+'" src="assets/'+f.id+'-'+mood+'.svg">'}
+function animal(f,mood="idle",extra=""){return '<img alt="'+esc(f.name)+' '+esc(f.species)+'" class="animal '+extra+'" src="assets/storybook-v5/'+f.id+'-'+mood+'.webp">'}
 const room='<div class="clinic-decor" aria-hidden="true"><div class="shelf"><span></span><span></span><span></span></div><div class="window"><div class="sun"></div><div class="hill"></div><div class="hill h2"></div><div class="window-cross"></div></div><div class="plant"><i></i><i></i><i></i><b></b></div><div class="rug"></div><div class="wall-stars"><i>✦</i><i>✦</i><i>✧</i></div></div>';
 function stopVoice(){audioNonce++;if(voiceAudio){voiceAudio.pause();voiceAudio=null;}try{speechSynthesis.cancel()}catch{}if(musicAudio)musicAudio.volume=.20}
 function say(id,txt){
@@ -67,16 +69,20 @@ function go(page){resetTimers();state.page=page;state.transition=false;state.fee
 function btn(label,ic,attr,klass="story-btn",sub=""){return '<button class="'+klass+'" '+attr+'><span class="button-icon">'+svg(ic)+'</span><span class="button-copy">'+esc(label)+(sub?'<small>'+esc(sub)+'</small>':'')+'</span></button>'}
 function home(){
  const active=persisted.active,f=active&&findFriend(active.friend),s=f&&findStory(f,active.story);
+ view.innerHTML='<section class="cover"><h2 class="sr-only">세연이의 동물병원</h2><div class="cover-illustration"><img class="cover-image" src="assets/storybook-v5/title-clinic.webp" alt="따뜻한 햇살이 드는 동물병원에서 토토, 몽몽, 팡팡, 코코, 두두가 웃고 있어요"><div class="cover-controls"><button class="cover-round '+(!persisted.voice?'muted':'')+'" data-action="voice-home" aria-label="목소리 켜기 또는 끄기" aria-pressed="'+persisted.voice+'">'+svg("sound")+'</button><button class="cover-round" data-action="settings" aria-label="설정">'+svg("gear")+'</button></div></div><nav class="cover-menu" aria-label="놀이 시작"><button class="cover-main stitched" data-action="recommend">'+ui("care")+'<b>친구 치료하기</b></button><div class="cover-options"><button class="cover-tile" data-action="browse-friends">'+ui("friends")+'<b>친구로 찾기</b></button><button class="cover-tile" data-action="browse-symptoms">'+ui("symptoms")+'<b>증상으로 찾기</b></button></div><button class="cover-record" data-action="album">'+ui("record")+'<b>치료 기록</b><small>'+completed()+' / '+total()+'</small></button>'+
+ (f&&s&&Number.isInteger(active.step)&&active.step>=0&&active.step<3?'<button class="cover-resume" data-action="resume">'+ui("star")+'<span><b>'+f.name+'와 이어서 놀기</b><small>'+esc(s.title)+'</small></span>'+svg("next")+'</button>':'')+'</nav></section>';
+}
+function browse(){
+ const active=persisted.active,f=active&&findFriend(active.friend),s=f&&findStory(f,active.story);
  const friendGrid='<section class="friend-grid" aria-label="동물 친구 선택">'+FRIENDS.map(f=>{
-  const n=f.stories.filter(st=>persisted.album[key(f,st)]).length;
-  return '<button class="friend-card" data-friend="'+f.id+'" style="--friend:'+f.theme+'">'+animal(f)+'<div><b>'+f.name+'</b><small>'+f.species+' 친구</small><span class="friend-progress">'+n+' / '+f.stories.length+' 이야기</span></div><span class="friend-chevron">'+svg("next")+'</span></button>';
- }).join("")+'<button class="recommend-card" data-action="recommend"><span class="recommend-art">'+prop("book")+'</span><div><b>추천</b><small>오늘의 놀이</small><span class="friend-progress">하나 골라요</span></div><span class="friend-chevron">'+svg("next")+'</span></button></section>';
- const tabs='<nav class="home-tabs" aria-label="이야기 찾는 방식"><button data-home-mode="friends" aria-pressed="'+(homeMode==="friends")+'">친구로 찾기</button><button data-home-mode="symptoms" aria-pressed="'+(homeMode==="symptoms")+'">증상으로 찾기</button></nav>';
- view.innerHTML='<section class="welcome"><div class="hero-art">'+room+'<div class="hero-animals">'+animal(FRIENDS[0],"delighted")+animal(FRIENDS[2],"delighted")+animal(FRIENDS[4],"delighted")+'</div></div><div class="intro"><div><span class="eyebrow">오늘의 돌봄 놀이</span><h2>어서 와, 세연아!</h2><p>친구들과 함께 따뜻한 하루를 보내요.</p></div><span class="home-total"><b>'+total()+'</b><small>가지 이야기</small></span></div></section>'+
- (f&&s&&Number.isInteger(active.step)&&active.step>=0&&active.step<3?'<div class="resume">'+btn(f.name+'와 이어 놀기',"next",'data-action="resume"',"resume-btn",s.title)+'</div>':'')+tabs+(homeMode==="friends"?friendGrid:categoryStrip());
+ const n=f.stories.filter(st=>persisted.album[key(f,st)]).length;
+ return '<button class="friend-card" data-friend="'+f.id+'" style="--friend:'+f.theme+'">'+animal(f)+'<div><b>'+f.name+'</b><small>'+f.species+' 친구</small><span class="friend-progress">'+n+' / '+f.stories.length+' 이야기</span></div><span class="friend-chevron">'+svg("next")+'</span></button>';
+ }).join("")+'<button class="recommend-card" data-action="recommend"><span class="recommend-art">'+ui("care")+'</span><div><b>오늘의 추천</b><small>친구와 함께</small><span class="friend-progress">바로 시작</span></div><span class="friend-chevron">'+svg("next")+'</span></button></section>';
+ const tabs='<nav class="home-tabs" aria-label="이야기 찾는 방법"><button data-home-mode="friends" aria-pressed="'+(homeMode==="friends")+'">'+ui("friends")+'친구로 찾기</button><button data-home-mode="symptoms" aria-pressed="'+(homeMode==="symptoms")+'">'+ui("symptoms")+'증상으로 찾기</button></nav>';
+ view.innerHTML='<section class="browse-banner"><span>'+ui(homeMode==="friends"?"friends":"symptoms")+'</span><div><small>오늘의 동물병원</small><h2>'+(homeMode==="friends"?"어떤 친구를 만날까?":"어디가 불편할까?")+'</h2><p>친구와 이야기를 골라요 · '+total()+'가지 이야기</p></div></section>'+tabs+(homeMode==="friends"?friendGrid:categoryStrip())+btn("마을로 돌아가기","back",'data-action="home"',"back-btn");
 }
 function stories(){const f=state.friend,n=f.stories.filter(s=>persisted.album[key(f,s)]).length;
- view.innerHTML='<section class="story-hero" style="--friend:'+f.theme+'">'+room+'<div class="story-title"><span class="eyebrow">'+f.species+' 친구 · '+n+'/'+f.stories.length+'</span><h2>'+f.name+'와 함께해요</h2><p>오늘은 어떤 이야기를<br>함께해 볼까?</p></div>'+animal(f,"idle","story-animal")+'</section><div class="section-caption"><h2>돌봄 이야기</h2><span>'+f.stories.length+'가지</span></div><section class="story-list">'+f.stories.map(s=>caseCard(f,s)).join("")+'</section>'+btn("친구 선택","back",'data-action="home"',"back-btn");
+ view.innerHTML='<section class="story-hero" style="--friend:'+f.theme+'">'+room+'<div class="story-title"><span class="eyebrow">'+f.species+' 친구 · '+n+'/'+f.stories.length+'</span><h2>'+f.name+'와 함께해요</h2><p>오늘은 어떤 이야기를<br>함께해 볼까?</p></div>'+animal(f,"idle","story-animal")+'</section><div class="section-caption"><h2>돌봄 이야기</h2><span>'+f.stories.length+'가지</span></div><section class="story-list">'+f.stories.map(s=>caseCard(f,s)).join("")+'</section>'+btn("친구 선택","back",'data-action="browse-friends"',"back-btn");
 }
 const ACT={
 spot:{title:"불편한 곳을 찾아봐!",hint:"이야기를 듣고 알맞은 부위 그림을 골라 줘.",count:1,ic:"spot",gesture:"spot",targets:[[50,70]]},
@@ -147,13 +153,13 @@ function care(){
  if(!state.transition&&!state.interaction){hintTimer=setTimeout(()=>{if(state.page==="care"&&!state.transition&&!state.interaction){state.hint=true;document.querySelector(".primary")?.classList.add("pulse");document.querySelector(".action-label span").textContent="빛나는 그림을 눌러 봐!"}},8500)}
 }
 function done(){const f=state.friend,s=state.story;
-view.innerHTML='<section class="complete garden">'+room+'<div class="completion-title"><span class="ribbon">모두 함께했어요!</span><h2>'+f.name+'가 고맙대!</h2><p>'+s.title+' · 추억 스티커</p></div><div class="reward">'+animal(f,"delighted")+floral(3)+'<div class="medal">'+prop("badge")+'</div></div><div class="speech endmessage">세연아, 따뜻한 마음 고마워!</div></section><div class="story-list">'+btn("다른 이야기","next",'data-action="story-back"',"story-btn","또 함께 놀아요")+btn("스티커 앨범","album",'data-action="album"',"story-btn","추억을 모아 보세요")+btn("다시 놀기","heart",'data-action="restart"',"story-btn")+'</div>';
+view.innerHTML='<section class="complete garden">'+room+'<div class="completion-title"><span class="ribbon">모두 함께했어요!</span><h2>'+f.name+'가 고맙대!</h2><p>'+s.title+' · 추억 스티커</p></div><div class="reward">'+animal(f,"delighted")+floral(3)+'<div class="medal">'+ui("star")+'</div></div><div class="speech endmessage">세연아, 따뜻한 마음 고마워!</div></section><div class="story-list">'+btn("다른 이야기","next",'data-action="story-back"',"story-btn","또 함께 놀아요")+btn("스티커 앨범","album",'data-action="album"',"story-btn","추억을 모아 보세요")+btn("다시 놀기","heart",'data-action="restart"',"story-btn")+'</div>';
 }
 function album(){
 const all=ALL().filter(x=>albumFriend==="all"||x.f.id===albumFriend);
 view.innerHTML='<div class="album-head"><h2>친구들의 추억 앨범</h2><p>'+completed()+' / '+total()+' 이야기를 함께했어요!</p></div><div class="album-filters">'+[{id:"all",name:"모두"},...FRIENDS].map(f=>'<button data-album-filter="'+f.id+'" class="'+(albumFriend===f.id?'selected':'')+'">'+f.name+'</button>').join("")+'</div><div class="album-grid">'+all.map(({f,s})=>{const yes=Boolean(persisted.album[key(f,s)]);return '<button class="album-card '+(yes?'earned':'not-yet')+'" data-album="'+key(f,s)+'" aria-label="'+f.name+' '+s.title+' '+(yes?'완성':'아직')+'"><div class="album-art">'+animal(f,yes?'delighted':'idle')+'<span class="stamp">'+(s.area?prop(s.area):svg(s.icon))+'</span></div><b>'+f.name+'</b><small>'+s.title+'</small><span class="album-state">'+(yes?'함께했어요':'함께 놀아요')+'</span></button>'}).join("")+'</div>'+btn("마을로 돌아가기","home",'data-action="home"',"back-btn");
 }
-function render(){clearTimeout(hintTimer);controls();if(state.page==="home")home();else if(state.page==="stories")stories();else if(state.page==="category")categoryPage();else if(state.page==="care")care();else if(state.page==="done")done();else if(state.page==="album")album();window.scrollTo(0,0);document.body.dataset.page=state.page;}
+function render(){clearTimeout(hintTimer);document.body.dataset.page=state.page;controls();if(state.page==="home")home();else if(state.page==="browse")browse();else if(state.page==="stories")stories();else if(state.page==="category")categoryPage();else if(state.page==="care")care();else if(state.page==="done")done();else if(state.page==="album")album();window.scrollTo(0,0);document.body.dataset.page=state.page;}
 function begin(f,s,step=0){state.friend=f;state.story=s;state.step=step;persisted.active={friend:f.id,story:s.id,step};save();go("care");if(step===0){state.feedback=s.intro;render()}const st=s.steps[step];say(step===0?key(f,s)+"-intro":key(f,s)+"-"+step+"-prompt",step===0?s.intro:st[2]);}
 function advance(){
 if(state.page!=="care"||state.transition)return;
@@ -165,7 +171,7 @@ else{state.step++;persisted.active={friend:f.id,story:s.id,step:state.step};save
 },persisted.voice?Math.min(10000,Math.max(1500,Math.ceil((VOICE[k+"-"+state.step+"-reaction"]?.duration||1.2)*1000+250))):1000);
 }
 function action(a){if(a==="home"){currentCategory=null;homeMode="friends";go("home");say("welcome")}
-else if(a==="symptom-jump"){homeMode="symptoms";render()} else if(a==="album"){go("album");say("album")}
+else if(a==="browse-friends"){homeMode="friends";go("browse");say("choose")}else if(a==="browse-symptoms"||a==="symptom-jump"){homeMode="symptoms";go("browse");say("choose")}else if(a==="voice-home"){$("voiceToggle").click();render()}else if(a==="settings"){openSettings()} else if(a==="album"){go("album");say("album")}
 else if(a==="story-back"){if(currentCategory){go("category");say("choose")}else if(state.friend){go("stories");say("choose")}else go("home")}
 else if(a==="recommend"){const all=ALL(),todo=all.filter(({f,s})=>!persisted.album[key(f,s)]),pool=todo.length?todo:all;const day=Math.floor(Date.now()/86400000),pick=pool[day%pool.length];if(pick){currentCategory=null;begin(pick.f,pick.s)}}
 else if(a==="care")activate();
@@ -183,6 +189,13 @@ else if(b.dataset.story){const s=findStory(state.friend,b.dataset.story);if(s)be
 else if(b.dataset.album){for(const f of FRIENDS){const s=f.stories.find(s=>key(f,s)===b.dataset.album);if(s){begin(f,s);break}}}
 });
 $("home").onclick=()=>action("home");$("albumBtn").onclick=()=>action("album");$("voiceToggle").onclick=()=>{persisted.voice=!persisted.voice;save();controls();if(!persisted.voice)stopVoice();else if(state.page==="care")action("repeat");else if(state.page==="home")say("welcome")};$("musicToggle").onclick=()=>{persisted.music=!persisted.music;save();controls();syncMusic()};
+function updateSettings(){const d=$("settingsDialog");if(!d)return;for(const [id,k] of [["settingsVoice","voice"],["settingsMusic","music"]]){const b=$(id);b.setAttribute("aria-pressed",String(persisted[k]));b.querySelector("strong").textContent=persisted[k]?"켜짐":"꺼짐";}}
+function openSettings(){updateSettings();$("settingsDialog").showModal();}
+$("settingsBtn").onclick=openSettings;
+$("settingsVoice").onclick=()=>{$("voiceToggle").click();updateSettings();if(state.page==="home")render()};
+$("settingsMusic").onclick=()=>{$("musicToggle").click();updateSettings()};
+$("settingsClose").onclick=()=>$("settingsDialog").close();
+$("settingsDialog").addEventListener("click",e=>{if(e.target===$("settingsDialog"))$("settingsDialog").close()});
 document.querySelectorAll("[data-icon]").forEach(el=>el.innerHTML=icon(el.dataset.icon));
 render();
 if(location.protocol!=="file:"&&"serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
