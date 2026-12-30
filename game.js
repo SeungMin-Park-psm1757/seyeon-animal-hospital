@@ -14,6 +14,7 @@ const ART=new Set(["towel","heart","bubbles","water","blanket","toy","teacher","
 const prop=id=>'<img class="prop-art" src="assets/props-v4/'+id+'.webp" alt="" aria-hidden="true" draggable="false" decoding="async">';
 const icon=id=>NAV[id]||prop(id==="rain"?"towel":id==="cheer"?"badge":ART.has(id)?id:"heart");
 const ui=id=>'<img class="ui-art" alt="" aria-hidden="true" draggable="false" src="assets/storybook-v5/ui-'+id+'.webp">';
+const playArt=id=>'<img class="play-art" src="assets/storybook-v6/'+id+'.webp" alt="" aria-hidden="true" draggable="false">';
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 let storeKey="seyeon.hospital.local.v1";
 let persisted={album:{},active:null,voice:true,music:false};
@@ -39,6 +40,11 @@ function save(){try{localStorage.setItem(storeKey,JSON.stringify(persisted));}ca
 function svg(id){return icon(id);}
 function floral(n){return '<div class="flowers" aria-label="꽃 '+n+'개 완성, 모두 3개">'+[0,1,2].map(i=>'<span class="'+(i<n?'bloom':'seed')+'">'+icon("flower")+'</span>').join("")+'</div>'}
 function animal(f,mood="idle",extra=""){return '<img alt="'+esc(f.name)+' '+esc(f.species)+'" class="animal '+extra+'" src="assets/storybook-v5/'+f.id+'-'+mood+'.webp">'}
+function playAnimal(f,mood="idle",extra=""){
+ if(mood==="sleepy")return animal(f,mood,extra);
+ const pose=mood==="delighted"?"wave":mood;
+ return '<img alt="'+esc(f.name)+' '+esc(f.species)+'" class="animal '+extra+'" src="assets/storybook-v6/'+f.id+'-'+pose+'.webp">';
+}
 const room='<div class="clinic-decor" aria-hidden="true"><div class="shelf"><span></span><span></span><span></span></div><div class="window"><div class="sun"></div><div class="hill"></div><div class="hill h2"></div><div class="window-cross"></div></div><div class="plant"><i></i><i></i><i></i><b></b></div><div class="rug"></div><div class="wall-stars"><i>✦</i><i>✦</i><i>✧</i></div></div>';
 function stopVoice(){audioNonce++;if(voiceAudio){voiceAudio.pause();voiceAudio=null;}try{speechSynthesis.cancel()}catch{}if(musicAudio)musicAudio.volume=.20}
 function say(id,txt){
@@ -115,12 +121,33 @@ function spotBoard(){if(!state.interaction||state.interaction.kind!=="spot")retu
 function matchBoard(a){return '<div class="activity-board match-board" aria-label="'+a.title+'"><div class="match-options">'+a.icons.map((x,i)=>'<button class="spot-choice '+(state.interaction.showHint&&i===a.correct?'spot-hint':'')+'" data-match="'+i+'" aria-label="'+({toy:"인형",book:"그림책",badge:"별 카드",foodcard:"간식 그림"}[x]||x)+'"><span>'+svg(x)+'</span><b>'+({toy:"인형",book:"그림책",badge:"별 카드",foodcard:"간식 그림"}[x]||x)+'</b></button>').join("")+'</div></div>'}
 function chooseSpot(x){if(!state.interaction||state.interaction.kind!=="spot"||state.transition)return;if(x!==state.story.area){state.interaction.showHint=true;state.feedback="괜찮아, "+AREA[state.story.area]+" 그림을 다시 찾아보자!";sound(false);render();return;}state.interaction=null;advance()}
 function chooseMatch(i){if(!state.interaction||state.transition)return;const a=ACT[state.interaction.kind];if(a.gesture!=="match")return;if(i!==a.correct){state.interaction.showHint=true;state.feedback="괜찮아, 반짝이는 그림을 찾아보자!";sound(false);render();return;}state.interaction=null;advance()}
+// Places the existing activities in the illustrated environment rather than on floating cards.
+// A single tabletop tissue box is touched twice; the underlying two-hit activity is unchanged.
+function stagePoint(kind,i){
+ if(kind==="tissue")return [79,62];
+ const a=ACT[kind],count=a.count;
+ if(count===1)return [79,62];
+ return [[79,62],[16,57],[82,48]][i]||[79,62];
+}
 function board(){
-if(!state.interaction)return "";
-const a=ACT[state.interaction.kind],hits=state.interaction.hits;
-if(a.gesture==="spot")return spotBoard();
-if(a.gesture==="match")return matchBoard(a);
-return '<div class="activity-board '+a.gesture+'" aria-label="'+a.title+'">'+a.targets.map(([x,y],i)=>'<button class="stage-hit '+(hits.includes(i)?'hit-done':'')+'" data-hit="'+i+'" aria-label="'+a.title+' '+(i+1)+'" style="--x:'+x+'%;--y:'+y+'%" '+(hits.includes(i)?"disabled":"")+'><span>'+svg(a.icons?.[i]||a.ic)+'</span>'+(a.gesture==='sequence'?'<i class="target-number">'+(i+1)+'</i>':i===hits.length?'<span class="tap-hint">'+prop("tap")+'</span>':'')+'</button>').join("")+'<div class="mini-dots" aria-label="행동 '+hits.length+' / '+a.count+'">'+a.targets.map((_,i)=>'<b class="'+(hits.includes(i)?"filled":"")+'"></b>').join("")+'</div>'+(a.gesture==="drag"?'<div class="drag-arrow" style="--drag-x:'+a.targets[0][0]+'%"><span>끌어 봐</span></div>':'')+'</div>';
+ if(!state.interaction)return "";
+ const kind=state.interaction.kind,a=ACT[kind],hits=state.interaction.hits;
+ if(a.gesture==="spot")return spotBoard();
+ if(a.gesture==="match")return matchBoard(a);
+ return '<div class="activity-board placed-board '+a.gesture+'" aria-label="'+esc(a.title)+'">'+a.targets.map((_,i)=>{
+  const [x,y]=stagePoint(kind,i),done=hits.includes(i),queued=kind==="tissue"&&(done||i!==hits.length);
+  return '<button class="stage-hit scene-object '+(done?'hit-done':'')+'" data-hit="'+i+'" aria-label="'+esc(a.title)+' '+(i+1)+'" style="--x:'+x+'%;--y:'+y+'%" '+(done?"disabled":"")+(queued?" hidden":"")+'><span>'+svg(a.icons?.[i]||a.ic)+'</span>'+(a.gesture==='sequence'?'<i class="target-number">'+(i+1)+'</i>':(i===hits.length||kind==="tissue")?'<span class="tap-hint">'+prop("tap")+'</span>':'')+'</button>';
+ }).join("")+'<div class="mini-dots" aria-label="행동 '+hits.length+' / '+a.count+'">'+a.targets.map((_,i)=>'<b class="'+(hits.includes(i)?'filled':'')+'"></b>').join("")+'</div>'+(a.gesture==="drag"?'<div class="drag-arrow" style="--drag-x:80%"><span>끌어 봐</span></div>':'')+'</div>';
+}
+function initialObject(st){
+ if(state.transition||state.interaction)return "";
+ return '<button class="scene-prop scene-object" data-action="start-object" aria-label="'+esc(st[1])+'" style="--x:79%;--y:62%"><span>'+svg(st[0])+'</span><span class="tap-hint">'+prop("tap")+'</span></button>';
+}
+function activateObject(){
+ if(state.transition||state.interaction)return;
+ activate();
+ const a=state.interaction&&ACT[state.interaction.kind];
+ if(a&&!["spot","match"].includes(a.gesture))markHit(0);
 }
 function activate(){
 if(state.transition||state.page!=="care")return;
@@ -131,7 +158,7 @@ state.interaction={kind:st[0],hits:[]};state.feedback=st[0]==="spot"?"어느 곳
 function markHit(i){
 if(!state.interaction||state.transition)return;
 const a=ACT[state.interaction.kind];if(!Number.isInteger(i)||i<0||i>=a.count||state.interaction.hits.includes(i))return;
-if(a.gesture==="sequence"&&i!==state.interaction.hits.length){state.feedback="숫자 순서대로 천천히 눌러 보자!";sound(false);render();return;}state.interaction.hits.push(i);sound(true);const hit=document.querySelector('[data-hit="'+i+'"]');if(hit){hit.classList.add("hit-done");hit.disabled=true}const dots=document.querySelectorAll(".mini-dots b");if(dots[i])dots[i].classList.add("filled");document.querySelector(".mini-dots")?.setAttribute("aria-label","행동 "+state.interaction.hits.length+" / "+a.count);
+if(a.gesture==="sequence"&&i!==state.interaction.hits.length){state.feedback="숫자 순서대로 천천히 눌러 보자!";sound(false);render();return;}state.interaction.hits.push(i);sound(true);const hit=document.querySelector('[data-hit="'+i+'"]');if(hit){hit.classList.add("hit-done");hit.disabled=true;if(state.interaction.kind==="tissue"){hit.hidden=true;const next=document.querySelector('[data-hit="'+(i+1)+'"]');if(next)next.hidden=false}}const dots=document.querySelectorAll(".mini-dots b");if(dots[i])dots[i].classList.add("filled");document.querySelector(".mini-dots")?.setAttribute("aria-label","행동 "+state.interaction.hits.length+" / "+a.count);
 if(state.interaction.hits.length===a.count){state.interaction=null;advance();}
 }
 let pointing=null;
@@ -142,18 +169,30 @@ view.addEventListener("pointercancel",()=>{pointing=null});
 function care(){
  const f=state.friend,s=state.story,st=s.steps[state.step],mood=state.transition?(st[0]==="blanket"?"sleepy":"delighted"):(state.interaction&&st[0]==="blanket"?"sleepy":state.step===0?"worried":"idle");
  const gesture=state.interaction?ACT[state.interaction.kind].gesture:null,external=gesture==="spot"||gesture==="match";
- const caption=f.name+' · '+labelCat(category(s))+(s.area&&st[0]!=="spot"?" · "+AREA[s.area]+" 이야기":"");
- const label=state.transition?"고마운 마음이 전해졌어요":state.interaction?ACT[state.interaction.kind].hint:(state.hint?"빛나는 그림을 눌러 봐!":"아래의 도구를 골라 함께 돌봐요");
+ const label=state.transition?"고마운 마음이 전해졌어요":state.interaction?(external?"그림을 보고 골라 봐요":ACT[state.interaction.kind].hint):(state.hint?"빛나는 그림을 눌러 봐!":"탁자 위의 그림이나 아래 버튼을 톡!");
  const primaryLabel=state.interaction&&external?"힌트 보기":state.interaction?"한 번 더 도와주기":st[1];
- const primarySub=state.interaction&&external?"찾기 어려울 땐 톡":state.interaction?"그림을 누르거나 여기를 톡":"함께 해요";
- view.innerHTML='<div class="case-heading"><div><small>'+esc(caption)+'</small><h2>'+esc(s.title)+'</h2></div><div class="case-progress"><span>돌봄 '+(state.step+1)+'/3</span>'+floral(state.step+(state.transition?1:0))+'</div></div>'+
- '<section class="scene '+spaceFor(s)+(external?' compact':'')+'">'+room+'<div class="speech">'+esc(state.feedback||st[2])+'</div><div class="patient">'+animal(f,mood,state.transition?"react "+st[0]:"idle")+(state.transition?'<div class="reaction-prop '+st[0]+'">'+svg(st[0])+'</div>':'')+'</div>'+(!external?board():'')+'</section>'+
+ view.innerHTML='<article class="storybook-play care-play'+(external?' external-play':'')+'">'+
+ '<section class="scene storybook-stage clinic-stage '+spaceFor(s)+(external?' compact':'')+((state.feedback||st[2]).length>34?' long-speech':'')+(s.title.length>14?' long-title':'')+'"><div class="clinic-decor" aria-hidden="true"></div>'+
+ '<div class="case-heading play-plaque"><div><h2>'+esc(s.title)+'</h2></div><div class="case-progress"><span>돌봄 '+(state.step+1)+'/3</span>'+floral(state.step+(state.transition?1:0))+'</div></div>'+
+ '<div class="speech cloth-cloud">'+esc(state.feedback||st[2])+'</div>'+
+ '<div class="patient"><i class="ground-shadow" aria-hidden="true"></i>'+playAnimal(f,mood,state.transition?"react "+st[0]:"idle")+(state.transition?'<div class="reaction-prop '+st[0]+'">'+svg(st[0])+'</div>':'')+'</div>'+
+ (!external?board():'')+initialObject(st)+'</section>'+
+ '<section class="play-dock'+(external?' dock-external':'')+'"><span class="dock-emblem" aria-hidden="true">'+ui("leaf")+'</span>'+
  (external?'<div class="activity-tray">'+board()+'</div>':'')+
- '<div class="action-label"><span>'+esc(label)+'</span><button class="replay" data-action="repeat" aria-label="말 다시 듣기">'+svg("sound")+'</button></div><section class="choices"><button class="choice primary '+(state.hint?"pulse":"")+'" data-action="care" '+(state.transition?'disabled':'')+'><span class="tool-art">'+svg(st[0])+'</span><span class="choice-copy"><b>'+esc(primaryLabel)+'</b><small>'+esc(primarySub)+'</small></span></button><button class="choice encouragement" data-action="cheer" '+(state.transition?'disabled':'')+'><span class="tool-art">'+svg("cheer")+'</span><span class="choice-copy"><b>응원해요</b><small>천천히 해도 좋아</small></span></button></section><div class="bottom-line"><button data-action="story-back" class="small-btn">'+svg("back")+'이야기 선택</button><button data-action="home" class="small-btn">'+svg("home")+'마을로</button></div>';
- if(!state.transition&&!state.interaction){hintTimer=setTimeout(()=>{if(state.page==="care"&&!state.transition&&!state.interaction){state.hint=true;document.querySelector(".primary")?.classList.add("pulse");document.querySelector(".action-label span").textContent="빛나는 그림을 눌러 봐!"}},8500)}
+ '<div class="action-label"><span>'+esc(label)+'</span><button class="replay" data-action="repeat" aria-label="말 다시 듣기">'+svg("sound")+'</button></div>'+
+ '<section class="choices"><button class="choice primary stitched '+(state.hint?"pulse":"")+'" data-action="care" '+(state.transition?'disabled':'')+'><span class="tool-art">'+svg(st[0])+'</span><span class="choice-copy"><b>'+esc(primaryLabel)+'</b></span></button>'+
+ '<button class="choice encouragement" data-action="cheer" '+(state.transition?'disabled':'')+'><span class="tool-art">'+svg("heart")+'</span><span class="choice-copy"><b>'+esc(f.name)+' 응원하기</b></span></button></section>'+
+ '<div class="bottom-line"><button data-action="story-back" class="small-btn">'+svg("back")+'이야기 선택</button><span class="play-footnote">동화 속 돌봄 놀이</span></div></section></article>';
+ if(!state.transition&&!state.interaction){hintTimer=setTimeout(()=>{if(state.page==="care"&&!state.transition&&!state.interaction){state.hint=true;document.querySelector(".primary")?.classList.add("pulse");const help=document.querySelector(".action-label span");if(help)help.textContent="빛나는 그림을 눌러 봐!"}},8500)}
 }
 function done(){const f=state.friend,s=state.story;
-view.innerHTML='<section class="complete garden">'+room+'<div class="completion-title"><span class="ribbon">모두 함께했어요!</span><h2>'+f.name+'가 고맙대!</h2><p>'+s.title+' · 추억 스티커</p></div><div class="reward">'+animal(f,"delighted")+floral(3)+'<div class="medal">'+ui("star")+'</div></div><div class="speech endmessage">세연아, 따뜻한 마음 고마워!</div></section><div class="story-list">'+btn("다른 이야기","next",'data-action="story-back"',"story-btn","또 함께 놀아요")+btn("스티커 앨범","album",'data-action="album"',"story-btn","추억을 모아 보세요")+btn("다시 놀기","heart",'data-action="restart"',"story-btn")+'</div>';
+ view.innerHTML='<article class="storybook-play reward-play"><section class="complete garden storybook-stage"><div class="clinic-decor" aria-hidden="true"></div>'+
+ '<div class="speech cloth-cloud endmessage">세연아, 고마워!</div>'+
+ '<div class="reward"><i class="ground-shadow" aria-hidden="true"></i>'+'<img class="animal reward-animal" alt="'+esc(f.name)+'의 손 인사" src="assets/storybook-v6/'+f.id+'-wave.webp">'+'<div class="medal">'+playArt("paw-medal")+'</div><span class="reward-sparkles" aria-hidden="true">✧ <i>✦</i> ✧</span></div>'+
+ '<div class="completion-title"><span class="ribbon">별 스티커를 받았어요! '+floral(3)+'</span><p>'+esc(s.title)+'</p></div></section>'+
+ '<section class="play-dock reward-dock"><span class="dock-emblem" aria-hidden="true">'+ui("leaf")+'</span>'+
+ '<button class="choice primary reward-next stitched" data-action="browse-friends"><span class="tool-art">'+svg("heart")+'</span><b>다른 친구 만나기</b></button>'+
+ '<div class="reward-options"><button class="choice encouragement" data-action="album"><span class="tool-art">'+ui("record")+'</span><b>스티커 앨범</b></button><button class="choice encouragement" data-action="restart"><span class="tool-art">'+ui("star")+'</span><b>다시 놀기</b></button></div><p class="play-footnote">동화 속 돌봄 놀이 · 잘 들어주고 함께해 주었어요!</p></section></article>';
 }
 function album(){
 const all=ALL().filter(x=>albumFriend==="all"||x.f.id===albumFriend);
@@ -175,6 +214,7 @@ else if(a==="browse-friends"){homeMode="friends";go("browse");say("choose")}else
 else if(a==="story-back"){if(currentCategory){go("category");say("choose")}else if(state.friend){go("stories");say("choose")}else go("home")}
 else if(a==="recommend"){const all=ALL(),todo=all.filter(({f,s})=>!persisted.album[key(f,s)]),pool=todo.length?todo:all;const day=Math.floor(Date.now()/86400000),pick=pool[day%pool.length];if(pick){currentCategory=null;begin(pick.f,pick.s)}}
 else if(a==="care")activate();
+else if(a==="start-object")activateObject();
 else if(a==="cheer"&&!state.transition){state.feedback=COMMON.cheer;state.hint=!state.interaction;sound(false);render();say("cheer")}
 else if(a==="repeat"&&state.page==="care"){if(state.transition)say(key(state.friend,state.story)+"-"+state.step+"-reaction");else if(state.interaction){say("activity-"+state.interaction.kind,ACT[state.interaction.kind].hint)}else{state.feedback="";render();const k=key(state.friend,state.story);say(state.step===0?k+"-intro":k+"-"+state.step+"-prompt",state.step===0?state.story.intro:state.story.steps[state.step][2])}}
 else if(a==="restart"&&state.friend&&state.story)begin(state.friend,state.story);

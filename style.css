@@ -241,3 +241,173 @@ footer{color:#8a744f}
 .cover-menu .cover-record{font-size:20px}
 @media(max-height:820px){.cover-illustration{height:min(65dvh,133.333vw,626px)}.cover-tile{min-height:102px}.cover-tile .ui-art{height:62px}}
 @media(max-height:710px){.cover-illustration{height:min(60dvh,133.333vw)}.cover-tile{min-height:88px}.cover-tile .ui-art{height:48px}.cover-menu{padding-bottom:5px}}
+
+
+/* V6 storybook PLAY: the entire stage is a real illustrated scene, not a framed card.
+   Characters and working props are independently layered and all buttons remain HTML. */
+body[data-page=care],body[data-page=done]{background:#a99b74}
+body[data-page=care] .app,body[data-page=done] .app{
+ position:relative;padding:0;max-width:470px;height:100dvh;min-height:600px;display:flex;flex-direction:column;overflow:hidden;
+ background:#fbefd3;box-shadow:0 0 35px #53371c47;
+}
+body[data-page=care] .app>footer,body[data-page=done] .app>footer{display:none}
+body[data-page=care] #view,body[data-page=done] #view{flex:1;min-height:0;display:flex;overflow:hidden}
+body[data-page=care] .top,body[data-page=done] .top{
+ position:absolute;z-index:20;top:0;left:0;right:0;margin:0;min-height:0;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 5px;
+ gap:8px;align-items:center;border:0;background:transparent;
+}
+body[data-page=care] .top #albumBtn,body[data-page=done] .top #albumBtn,
+body[data-page=care] .top #settingsBtn,body[data-page=done] .top #settingsBtn{display:none}
+body[data-page=care] .top .brand,body[data-page=done] .top .brand{
+ margin:0;min-width:0;min-height:56px;text-align:center;display:flex;flex-direction:column;justify-content:center;
+ background:radial-gradient(ellipse,#fffbef,#fce8bd);border:2px solid #cba26b;
+ border-radius:36% 36% 22% 22%/26% 26% 28% 28%;box-shadow:inset 0 0 0 3px #fff8df,0 3px 0 #a17d463c,0 5px 11px #593b233b;
+}
+body[data-page=care] .top .brand h1,body[data-page=done] .top .brand h1{font-size:clamp(19px,5.7vw,26px);color:#165c50;line-height:1.09}
+body[data-page=care] .top .subbrand,body[data-page=done] .top .subbrand{font-family:Jua;font-size:11px;color:#8e6948}
+body[data-page=care] .top .circle,body[data-page=done] .top .circle{box-shadow:0 3px 0 #ab85595c,0 6px 10px #6b4a2c3a;padding:10px;border:2px solid #d6b786}
+.storybook-play{width:100%;height:100%;display:flex;flex-direction:column;isolation:isolate;overflow:hidden}
+.storybook-stage.scene,.storybook-stage.complete{
+ flex:1 1 0;min-height:0;height:auto;width:100%;border:none;border-radius:0;
+ box-shadow:none;margin:0;position:relative;overflow:hidden;background:#d1e0b1;
+}
+.storybook-stage .clinic-decor,.storybook-stage.scene.rest .clinic-decor,.storybook-stage.scene.waiting .clinic-decor{
+ background:url('assets/storybook-v6/play-clinic.webp') center center/100% 100% no-repeat;filter:none;
+}
+.storybook-stage.garden .clinic-decor{background:url('assets/storybook-v6/play-garden.webp') center center/100% 100% no-repeat;filter:none}
+.storybook-stage::after{content:"";position:absolute;inset:auto 0 0;height:13%;background:linear-gradient(transparent,#d89c5a28);pointer-events:none;z-index:1}
+.play-plaque.case-heading{
+ position:absolute;top:calc(73px + env(safe-area-inset-top,0px));left:9%;right:9%;z-index:7;padding:7px 13px 8px;margin:0;
+ display:flex;align-items:center;gap:9px;min-height:48px;background:linear-gradient(#fffdf0,#f8e7c6);border:2px solid #d4b07d;
+ border-radius:26px;box-shadow:inset 0 0 0 2px #fff9e8,0 3px 0 #a67b4342,0 5px 8px #4a331c15;
+}
+.play-plaque.case-heading h2{font-size:clamp(19px,5.2vw,24px);line-height:1.08;word-break:keep-all;overflow-wrap:anywhere;color:#16584e}
+.play-plaque .case-progress{padding:0}.play-plaque .case-progress>span{font-size:10px;color:#967344}
+.play-plaque .flowers{gap:0}.play-plaque .flowers span{width:21px;height:22px}
+.storybook-stage .cloth-cloud.speech{
+ position:absolute;z-index:8;top:calc(136px + env(safe-area-inset-top,0px));left:9%;right:9%;
+ width:auto;min-height:56px;padding:12px 13px;font:400 clamp(18px,5.5vw,23px)/1.2 Jua,sans-serif;color:#704329;word-break:keep-all;
+ border:3px solid #fffdf0;border-radius:46px 39px 42px 37px/33px 39px 36px 37px;background:radial-gradient(ellipse at 30% 15%,#fffdf4,#f8e8c8);
+ box-shadow:inset 0 0 0 1.5px #e4cc9b,0 1px 0 2px #dba968b3,0 5px 10px #70411933;
+}
+.storybook-stage .cloth-cloud.speech::after{content:"";position:absolute;bottom:-12px;left:42%;width:20px;height:21px;background:#f9e9cd;border:solid #fffdf0;border-width:0 3px 3px 0;transform:rotate(40deg) skew(6deg,8deg);border-radius:0 0 4px 0;box-shadow:2px 2px 0 #dba96891;z-index:-1}
+.storybook-stage .patient,.storybook-stage.compact .patient{
+ position:absolute;z-index:3;left:34%;bottom:14%;width:74%;height:52%;transform:translateX(-50%);
+ display:flex;align-items:flex-end;justify-content:center;overflow:visible;
+}
+.storybook-stage .patient .animal{position:relative;z-index:2;width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 7px 6px #49362635)}
+.ground-shadow{position:absolute;width:49%;height:8%;left:26%;bottom:2%;border-radius:50%;background:#4f402c44;filter:blur(4px);z-index:0}
+.storybook-stage .reaction-prop{width:80px;height:80px;right:3%;bottom:12%;z-index:5}
+.storybook-stage .patient .idle{animation:storyBreath 4s ease-in-out infinite}@keyframes storyBreath{50%{transform:scale(1.012,1.022);translate:0 -1px}}
+.storybook-stage .activity-board.placed-board{z-index:9;pointer-events:none}
+.storybook-stage .scene-object{
+ position:absolute;z-index:9;left:var(--x);top:var(--y);width:clamp(65px,20vw,92px);height:clamp(65px,20vw,92px);min-height:64px;padding:4px;
+ transform:translate(-50%,-50%);display:grid;place-items:center;pointer-events:auto;touch-action:none;cursor:pointer;
+ background:transparent;border:0;border-radius:18px;box-shadow:none;filter:drop-shadow(0 5px 3px #49372352);animation:none;
+}
+.storybook-stage .scene-object>span:first-child{width:100%;height:100%;pointer-events:none;filter:drop-shadow(1px 0 #fff6af) drop-shadow(-1px 0 #fff6af) drop-shadow(0 -1px #fff6af) drop-shadow(0 0 6px #ffd35cbf);animation:objectGlow 2.6s ease-in-out infinite}
+.storybook-stage .scene-object .tap-hint{position:absolute;right:-4px;bottom:-6px;width:35px;height:35px;pointer-events:none;animation:tapGesture 1.7s ease-in-out infinite;filter:drop-shadow(0 2px 1px #5a362da0)}
+.storybook-stage .scene-object:active:not(:disabled){transform:translate(-50%,-50%) scale(.92)}
+.storybook-stage .scene-object:focus-visible{outline:3px dashed #fff8bd;outline-offset:1px}
+.storybook-stage .scene-object.hit-done{opacity:.24;filter:none;pointer-events:none;background:transparent}
+.storybook-stage .scene-object.hit-done span:first-child{filter:none;animation:none}
+.storybook-stage .scene-object[hidden]{display:none!important}
+.storybook-stage .stage-hit .target-number{right:0;top:1px;background:#d7644d;border:2px solid #fff5db}
+@keyframes objectGlow{50%{filter:drop-shadow(1px 0 #ffedab) drop-shadow(-1px 0 #ffedab) drop-shadow(0 0 10px #ffd449)}}
+.storybook-stage .mini-dots{bottom:11px;background:#fff9df;box-shadow:0 2px 4px #6b4a3137;border-color:#e1be88;padding:6px 10px}.storybook-stage .mini-dots b{width:11px;height:11px}
+.storybook-stage .drag-arrow{top:54%;font-family:Jua;font-size:15px;color:#68492f;background:#fff3d4;border:2px solid #d8af75;left:80%;border-radius:15px;padding:4px 9px}
+.play-dock{
+ position:relative;flex:0 0 auto;z-index:10;padding:15px 15px max(7px,env(safe-area-inset-bottom,0px));margin-top:-12px;
+ background:radial-gradient(ellipse at 50% 0,#fffaf0,#f9e6bd 80%);border:2px solid #d6b27e;border-bottom:0;border-radius:36% 36% 0 0/20px 20px 0 0;
+ box-shadow:inset 0 3px 0 #fff9e3,inset 0 5px 0 #9faa7d85,0 -4px 7px #75593b22;
+}
+.dock-emblem{position:absolute;top:-17px;left:50%;transform:translateX(-50%);width:52px;height:31px;border-radius:10px;
+ display:grid;place-items:center;background:linear-gradient(#fff9e2,#f2d8ab);border:2px solid #d8b37c;box-shadow:0 3px 0 #9b795343;z-index:2}
+.dock-emblem .ui-art{width:26px;height:26px}
+.play-dock .action-label{padding:0 3px;margin:0 0 4px;min-height:28px;gap:4px}
+.play-dock .action-label>span{flex:1;font-size:clamp(11px,3vw,13px);font-weight:650;color:#856944;line-height:1.25;word-break:keep-all}
+.play-dock .replay{border-radius:50%;width:48px;min-width:48px;height:48px;min-height:48px;padding:11px;border:1.5px solid #c8ae7b;background:#fff9e7}
+.play-dock .replay svg{width:24px;height:24px}
+.play-dock .choices{display:flex;flex-direction:column;gap:7px;margin:0}
+.play-dock .choice{width:100%;display:flex;justify-content:center;align-items:center;gap:9px;padding:5px 13px;min-height:64px;border-radius:36px;position:relative}
+.play-dock .choice .tool-art{width:52px;height:52px;flex:0 0 52px;display:grid;place-items:center}
+.play-dock .choice .choice-copy{flex:0 1 auto;min-width:0}
+.play-dock .choice b{font:400 clamp(21px,6.0vw,28px)/1.14 Jua,sans-serif;word-break:keep-all;white-space:normal}
+.play-dock .choice.primary{background:linear-gradient(#f08568,#e0604b 60%,#d95443);box-shadow:0 5px 0 #ae4838,0 7px 8px #b66e3b32;border:2px solid #bb4d3c}
+.play-dock .choice.primary:after{inset:6px;border-radius:inherit;border-color:#ffd8b7}
+.play-dock .choice.encouragement{align-self:center;width:77%;min-height:48px;padding:3px 12px;border:2px solid #c5bd86;color:#765231;background:linear-gradient(#fffdf0,#fbe8c1);box-shadow:0 3px 0 #c4a77780}
+.play-dock .choice.encouragement b{font-size:clamp(17px,4.8vw,22px)}
+.play-dock .choice.encouragement .tool-art{width:33px;height:33px;flex-basis:33px}
+.play-dock .bottom-line{display:flex;gap:5px;justify-content:center;align-items:center;margin:5px 0 0;min-height:35px}
+.play-dock .bottom-line .small-btn{min-height:48px;padding:4px 8px;display:flex;align-items:center;gap:3px;border:0;background:transparent;box-shadow:none;font-size:12px;color:#845c3b}
+.play-dock .bottom-line .small-btn svg{width:16px;height:16px}.play-footnote{margin:0;text-align:center;color:#896844;font-size:10px;font-weight:500;line-height:1.2}
+.dock-external{padding-top:13px}.dock-external .activity-tray{margin:1px 0 4px;padding:4px 5px 5px;background:transparent;box-shadow:none;border:0}
+.dock-external .spot-caption{padding:0 0 3px;font-size:12px}.dock-external .spot-options,.dock-external .match-options{gap:6px}
+.dock-external .spot-choice{min-height:62px;padding:2px 4px;border:2px solid #d3b67e;background:linear-gradient(#fffdf0,#fae8c5);border-radius:17px;gap:2px}
+.dock-external .spot-choice>span{width:40px;height:40px}.dock-external .spot-choice b{font-family:Jua;font-size:16px;color:#71512e;font-weight:400}
+.dock-external .spot-choice.spot-hint{background:#e7efcb;box-shadow:0 0 0 3px #b3cc8870}
+.dock-external .action-label{margin:0}.dock-external .choices{display:grid;grid-template-columns:1fr 1fr;gap:7px}.dock-external .choice{width:100%;min-height:48px;padding:3px 8px;border-radius:27px;gap:3px}
+.dock-external .choice b{font-size:clamp(16px,4.4vw,20px)}.dock-external .choice .tool-art{width:30px;height:30px;flex:0 0 30px}.dock-external .choice.primary::after{inset:4px}
+.dock-external .bottom-line{margin-top:2px}
+.external-play .storybook-stage.compact .patient{height:48%;bottom:12%}
+.storybook-stage.garden .cloth-cloud.endmessage{top:calc(116px + env(safe-area-inset-top,0px));left:12%;right:12%;font-size:clamp(24px,7.5vw,32px);min-height:66px;text-align:center}
+.storybook-stage.garden .reward{position:absolute;bottom:13%;left:0;right:0;top:auto;width:100%;height:58%;display:block;z-index:3}
+.storybook-stage.garden .reward .animal{position:absolute;left:2%;bottom:0;width:69%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 7px 6px #4936263d);animation:happyWave 1.2s ease-out both;z-index:2}
+.storybook-stage.garden .reward .ground-shadow{bottom:0;left:15%;width:42%;background:#3f542d44;z-index:1}
+.storybook-stage.garden .reward .medal{position:absolute;right:5%;bottom:3%;width:42%;height:67%;padding:0;background:transparent;border:0;box-shadow:none;filter:drop-shadow(0 6px 4px #624a2485);border-radius:0;animation:medalAppear .8s .2s cubic-bezier(.24,1.38,.65,1) both;z-index:3}
+.storybook-stage.garden .reward .play-art{width:100%;height:100%;object-fit:contain}
+.storybook-stage.garden .reward-sparkles{position:absolute;top:25%;right:7%;color:#fff1a9;font:400 clamp(23px,6.5vw,34px) Jua,sans-serif;text-shadow:0 0 4px #da862a,0 2px 0 #fff7dc;animation:sparkleWave 1.7s ease-in-out infinite;z-index:4;pointer-events:none}.reward-sparkles i{font-size:1.3em;font-style:normal}
+@keyframes happyWave{0%{opacity:.5;transform:translateY(8px) rotate(-3deg)}60%{transform:translateY(-5px) rotate(2deg)}100%{opacity:1;transform:none}}@keyframes sparkleWave{50%{transform:scale(1.17);opacity:.8}}
+.storybook-stage.garden .completion-title{position:absolute;bottom:22px;top:auto;left:4%;right:4%;z-index:7;text-align:center;display:flex;flex-direction:column;padding:0;gap:3px}
+.storybook-stage.garden .completion-title .ribbon{font:400 17px/1.15 Jua,sans-serif;color:#865b31;background:#fff3ccb9;border:1px solid #e5c082;display:inline-flex;align-items:center;gap:4px;justify-content:center;border-radius:20px;padding:4px 11px;margin:0 auto}
+.storybook-stage.garden .completion-title .flowers{display:inline-flex}.storybook-stage.garden .completion-title .flowers span{width:17px;height:17px}
+.storybook-stage.garden .completion-title p{color:#785730;font-size:11px;background:#fff8ddda;border:0;border-radius:12px;margin:auto;padding:2px 9px;text-shadow:none}
+.reward-dock{padding-top:22px;padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
+.reward-dock .reward-next{min-height:76px;margin:1px 0 11px}.reward-dock .reward-next .tool-art{width:52px;height:52px;flex-basis:52px}
+.reward-dock .reward-options{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:9px}
+.reward-dock .reward-options .choice.encouragement{width:100%;min-height:51px;padding:4px 6px;gap:4px;border-radius:25px}
+.reward-dock .reward-options .choice b{font-size:clamp(17px,4.8vw,22px)}
+@media(max-height:830px){.play-plaque.case-heading{top:calc(69px + env(safe-area-inset-top,0px));min-height:43px;padding:6px 11px}.storybook-stage .cloth-cloud.speech{top:calc(123px + env(safe-area-inset-top,0px));padding:9px 12px;font-size:clamp(18px,5vw,21px)}.play-dock .action-label{margin-bottom:3px}.play-dock .choice{min-height:60px}.play-dock .choice.encouragement{min-height:48px}.play-dock .choice .tool-art{width:43px;height:43px;flex-basis:43px}.play-dock .choice.encouragement .tool-art,.dock-external .choice .tool-art{width:30px;height:30px;flex-basis:30px}.dock-external .choice{min-height:48px}.storybook-stage.garden .reward{height:55%;bottom:15%}.storybook-stage.garden .cloth-cloud.endmessage{top:calc(102px + env(safe-area-inset-top,0px));font-size:27px}.external-play .storybook-stage.compact .patient{height:45%;bottom:11%}}
+@media(max-height:725px){body[data-page=care] .app,body[data-page=done] .app{min-height:560px}.play-plaque.case-heading{top:calc(64px + env(safe-area-inset-top,0px));min-height:42px}.storybook-stage .cloth-cloud.speech{top:calc(113px + env(safe-area-inset-top,0px));font-size:17px;padding:8px 10px}.play-dock{padding-top:10px}.play-dock .action-label>span{font-size:10px}.play-dock .choice.primary{min-height:52px}.play-dock .choice.encouragement{min-height:48px}.dock-external .choice.primary{min-height:48px}.play-dock .bottom-line{min-height:26px}.play-dock .bottom-line .small-btn{min-height:40px}.external-play .storybook-stage.compact .patient{height:42%}.storybook-stage.garden .completion-title{bottom:18px}.reward-dock{padding-top:17px}}
+@media(max-width:380px){.play-plaque.case-heading{left:5%;right:5%}.play-plaque .flowers span{width:19px;height:19px}.storybook-stage .cloth-cloud.speech{left:7%;right:7%}.play-dock{padding-left:11px;padding-right:11px}.play-dock .choice b{font-size:21px}.play-dock .choice.encouragement b,.dock-external .choice b,.reward-dock .reward-options .choice b{font-size:17px}}
+
+/* Align the composited toys to the painted couch and coffee table. */
+.storybook-stage .patient,.storybook-stage.compact .patient{left:38%;bottom:24%;height:47%}.external-play .storybook-stage.compact .patient{height:39%;bottom:24%}.storybook-stage.garden .cloth-cloud.endmessage{bottom:auto}.play-dock .choice.encouragement{flex-direction:row}.storybook-stage .drag-arrow{top:48%}@media(max-height:830px){.external-play .storybook-stage.compact .patient{height:38%;bottom:24%}}@media(max-height:725px){.external-play .storybook-stage.compact .patient{height:36%;bottom:24%}}
+
+/* Ornamented title plaque, softly scalloped dialogue, and contact-aligned reward. */
+body[data-page=care] .top .brand,body[data-page=done] .top .brand{
+ position:relative;padding:2px 25px 3px;min-height:60px;
+ border-radius:42% 43% 30% 28%/31% 31% 25% 25%;
+}
+body[data-page=care] .top .brand .subbrand,body[data-page=done] .top .brand .subbrand{display:none}
+body[data-page=care] .top .brand h1,body[data-page=done] .top .brand h1{line-height:1;color:#165c50}
+body[data-page=care] .top .brand h1 span,body[data-page=done] .top .brand h1 span{
+ display:block;color:#835436;font-size:15px;font-weight:400;margin-bottom:1px;
+}
+body[data-page=care] .top .brand h1 strong,body[data-page=done] .top .brand h1 strong{display:block;font-size:clamp(24px,7vw,30px);font-weight:400;letter-spacing:-.035em}
+body[data-page=care] .top .brand::before,body[data-page=done] .top .brand::before,
+body[data-page=care] .top .brand::after,body[data-page=done] .top .brand::after{content:"";position:absolute;top:50%;width:30px;height:38px;background:url("assets/storybook-v5/ui-leaf.webp") center center/contain no-repeat;pointer-events:none;}
+body[data-page=care] .top .brand::before,body[data-page=done] .top .brand::before{left:6px;transform:translateY(-50%) rotate(-30deg)}
+body[data-page=care] .top .brand::after,body[data-page=done] .top .brand::after{right:6px;transform:translateY(-50%) scaleX(-1) rotate(-30deg)}
+.storybook-stage .cloth-cloud.speech{font-size:clamp(17px,5.2vw,22px);padding:10px 14px;top:calc(132px + env(safe-area-inset-top,0px))}
+.storybook-stage.long-speech .patient{height:43%}
+.storybook-stage.long-title .play-plaque h2{font-size:clamp(15px,4.7vw,20px)}
+.storybook-stage .scene-object .tap-hint{width:47px;height:47px;right:-7px;bottom:-9px}
+.storybook-stage .mini-dots{bottom:24px}
+.storybook-stage.garden .reward .play-art{object-position:center bottom}
+.storybook-stage.garden .reward .medal{bottom:0;right:4%;width:43%}
+@media(max-height:830px){.play-plaque.case-heading{top:calc(72px + env(safe-area-inset-top,0px))}.storybook-stage .cloth-cloud.speech{top:calc(123px + env(safe-area-inset-top,0px));padding:9px 11px;font-size:clamp(17px,5vw,21px)}.external-play .storybook-stage.long-speech .patient{height:37%}}
+@media(max-height:725px){.play-plaque.case-heading{top:calc(70px + env(safe-area-inset-top,0px))}.storybook-stage .cloth-cloud.speech{top:calc(118px + env(safe-area-inset-top,0px));font-size:16px;padding:7px 9px}.storybook-stage.long-speech .patient{height:36%}.external-play .storybook-stage.long-speech .patient{height:34%}.play-dock .bottom-line .small-btn{min-height:48px}.dock-external .action-label .replay{height:48px;min-height:48px}}
+
+/* The spoken question is already in the artwork bubble; don't repeat it beneath. */
+.dock-external .spot-caption{display:none}
+@media(max-height:830px){
+ .storybook-stage.long-speech:not(.compact) .patient{height:40%}
+}
+@media(max-height:725px){
+ .dock-external .action-label{position:absolute;right:10px;bottom:max(5px,env(safe-area-inset-bottom,0px));height:48px;min-height:48px;margin:0;padding:0;width:48px}
+ .dock-external .action-label>span{display:none}
+ .dock-external .bottom-line{padding-right:48px}
+ .external-play .storybook-stage.compact .patient,.external-play .storybook-stage.long-speech.compact .patient{height:36%;bottom:21%}
+ .storybook-stage.long-speech:not(.compact) .patient{height:34%;bottom:22%}
+}
