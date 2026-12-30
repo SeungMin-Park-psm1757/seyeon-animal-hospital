@@ -1,0 +1,17 @@
+{
+  "name": "세연이의 동물병원",
+  "short_name": "동물병원",
+  "start_url": "./",
+  "display": "standalone",
+  "theme_color": "#e8f8ef",
+  "background_color": "#fffbee",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
