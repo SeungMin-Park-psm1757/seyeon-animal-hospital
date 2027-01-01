@@ -20,7 +20,7 @@ let storeKey="seyeon.hospital.local.v1";
 let persisted={album:{},active:null,voice:true,music:false,sfx:true};
 try{const raw=localStorage.getItem(storeKey);if(raw)Object.assign(persisted,JSON.parse(raw));}catch{}
 if(!persisted.album || typeof persisted.album!=="object")persisted.album={};
-let state={page:"home",friend:null,story:null,step:0,transition:false,feedback:"",hint:false,interaction:null}, voiceAudio=null, musicAudio=null, musicName=null, audioNonce=0,hintTimer=null,stepTimer=null,ctx=null,audioBusy=false,idleUsed=false;
+let state={page:"home",friend:null,story:null,step:0,transition:false,feedback:"",hint:false,interaction:null}, voiceAudio=null, musicAudio=null, musicName=null, audioNonce=0,hintTimer=null,stepTimer=null,ctx=null,audioBusy=false,idleUsed=false,activeFx=new Set();
 const findFriend=(id)=>FRIENDS.find(x=>x.id===id);
 const findStory=(f,id)=>f?.stories.find(s=>s.id===id);
 const key=(f,s)=>f.id+"-"+s.id;
@@ -38,7 +38,7 @@ function categoryPage(){const a=CATS[currentCategory],cases=ALL().filter(x=>cate
 
 function save(){try{localStorage.setItem(storeKey,JSON.stringify(persisted));}catch{}}
 function svg(id){return icon(id);}
-function floral(n){return '<div class="flowers" aria-label="꽃 '+n+'개 완성, 모두 3개">'+[0,1,2].map(i=>'<span class="'+(i<n?'bloom':'seed')+'">'+icon("flower")+'</span>').join("")+'</div>'}
+function floral(n,earned=false){return '<div class="flowers" aria-label="꽃 '+n+'개 완성, 모두 3개">'+[0,1,2].map(i=>'<span class="'+(i<n?'bloom':'seed')+(earned&&i===n-1?' just-earned':'')+'">'+icon("flower")+'</span>').join("")+'</div>'}
 function animal(f,mood="idle",extra=""){return '<img alt="'+esc(f.name)+' '+esc(f.species)+'" class="animal '+extra+'" src="assets/storybook-v5/'+f.id+'-'+mood+'.webp">'}
 function playAnimal(f,mood="idle",extra=""){
  if(mood==="sleepy")return animal(f,mood,extra);
@@ -47,9 +47,10 @@ function playAnimal(f,mood="idle",extra=""){
 }
 const room='<div class="clinic-decor" aria-hidden="true"><div class="shelf"><span></span><span></span><span></span></div><div class="window"><div class="sun"></div><div class="hill"></div><div class="hill h2"></div><div class="window-cross"></div></div><div class="plant"><i></i><i></i><i></i><b></b></div><div class="rug"></div><div class="wall-stars"><i>✦</i><i>✦</i><i>✧</i></div></div>';
 function stopVoice(){audioNonce++;audioBusy=false;if(voiceAudio){voiceAudio.pause();voiceAudio=null;}try{speechSynthesis.cancel()}catch{}if(musicAudio)musicAudio.volume=.20}
+function stopFx(){for(const o of activeFx)try{o.stop()}catch{}activeFx.clear() }
 function say(id,txt,after){
 if(!persisted.voice)return;
-const nonce=audioNonce+1;stopVoice();audioBusy=true;clearTimeout(hintTimer);
+stopFx();const nonce=audioNonce+1;stopVoice();audioBusy=true;clearTimeout(hintTimer);
 if(musicAudio)musicAudio.volume=.07;
 const entry=VOICE[id],line=txt||entry?.text||"";let finished=false;const finish=()=>{if(finished||nonce!==audioNonce)return;finished=true;audioBusy=false;voiceAudio=null;if(musicAudio)musicAudio.volume=.20;if(after)after();else armIdle();};
 let fellBack=false;const fallback=()=>{if(fellBack)return;fellBack=true;if(nonce!==audioNonce||!persisted.voice){finish();return;}
@@ -59,7 +60,7 @@ if(v&&line){const u=new SpeechSynthesisUtterance(line);u.voice=v;u.lang="ko-KR";
 };
 if(entry && AVAILABLE_VOICE.includes(entry.file)){const a=new Audio("assets/voice/"+entry.file);voiceAudio=a;a.volume=.9;a.onended=finish;a.onerror=fallback;a.play().catch(()=>{if(voiceAudio===a)voiceAudio=null;fallback()});}else fallback();
 }
-function sound(ok){if(!persisted.sfx)return;try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==="suspended")ctx.resume();let o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";const t=ctx.currentTime;o.frequency.setValueAtTime(ok?620:320,t);o.frequency.exponentialRampToValueAtTime(ok?360:235,t+.12);g.gain.setValueAtTime(.075,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.145)}catch{}}
+function sound(ok){if(!persisted.sfx||audioBusy)return;try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==="suspended")ctx.resume();let o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";const t=ctx.currentTime;o.frequency.setValueAtTime(ok?620:320,t);o.frequency.exponentialRampToValueAtTime(ok?360:235,t+.12);g.gain.setValueAtTime(ok ? .05 : .028,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g);g.connect(ctx.destination);activeFx.add(o);o.onended=()=>activeFx.delete(o);o.start(t);o.stop(t+.145)}catch{}}
 function currentMusic(){if(state.page==="care")return "clinic-care.mp3";if(state.page==="done")return "clinic-done.mp3";return "clinic-home.mp3"}
 function syncMusic(){if(!persisted.music){if(musicAudio)musicAudio.pause();return;}const wanted=currentMusic();if(!AVAILABLE_MUSIC.includes(wanted)){if(musicAudio)musicAudio.pause();return;}if(musicAudio&&wanted===musicName){if(musicAudio.paused)musicAudio.play().catch(()=>{});return;}
 if(musicAudio)musicAudio.pause();musicName=wanted;const a=new Audio("assets/music/"+wanted);musicAudio=a;a.loop=state.page!=="done";a.volume=.2;a.play().catch(()=>{});}
@@ -130,8 +131,8 @@ const opts=pool.filter(x=>group[x]!==group[target]).slice(0,2);const idx=(state.
 }
 function spotBoard(){if(!state.interaction||state.interaction.kind!=="spot")return "";const opts=spotChoices();return '<div class="spot-board" aria-label="불편한 곳 찾기"><div class="spot-caption">어느 곳이 불편하다고 했지?</div><div class="spot-options">'+opts.map(x=>'<button class="spot-choice '+(state.interaction.showHint&&x===state.story.area?'spot-hint':'')+'" data-spot="'+x+'" aria-label="'+AREA[x]+'"><span>'+prop(x)+'</span><b>'+AREA[x]+'</b></button>').join("")+'</div></div>'}
 function matchBoard(a){return '<div class="activity-board match-board" aria-label="'+a.title+'"><div class="match-options">'+a.icons.map((x,i)=>'<button class="spot-choice '+(state.interaction.showHint&&i===a.correct?'spot-hint':'')+'" data-match="'+i+'" aria-label="'+({toy:"인형",book:"그림책",badge:"별 카드",foodcard:"간식 그림"}[x]||x)+'"><span>'+svg(x)+'</span><b>'+({toy:"인형",book:"그림책",badge:"별 카드",foodcard:"간식 그림"}[x]||x)+'</b></button>').join("")+'</div></div>'}
-function chooseSpot(x){if(!state.interaction||state.interaction.kind!=="spot"||state.transition)return;if(x!==state.story.area){state.interaction.showHint=true;state.feedback="괜찮아, "+AREA[state.story.area]+" 그림을 다시 찾아보자!";sound(false);render();say(activityCue());return;}state.interaction=null;advance()}
-function chooseMatch(i){if(!state.interaction||state.transition)return;const a=ACT[state.interaction.kind];if(a.gesture!=="match")return;if(i!==a.correct){state.interaction.showHint=true;state.feedback="괜찮아, 반짝이는 그림을 찾아보자!";sound(false);render();say(activityCue());return;}state.interaction=null;advance()}
+function chooseSpot(x){if(!state.interaction||state.interaction.kind!=="spot"||state.transition)return;if(x!==state.story.area){state.interaction.showHint=true;state.feedback="괜찮아, "+AREA[state.story.area]+" 그림을 다시 찾아보자!";if(!persisted.voice)sound(false);render();say(activityCue());return;}state.interaction=null;advance()}
+function chooseMatch(i){if(!state.interaction||state.transition)return;const a=ACT[state.interaction.kind];if(a.gesture!=="match")return;if(i!==a.correct){state.interaction.showHint=true;state.feedback="괜찮아, 반짝이는 그림을 찾아보자!";if(!persisted.voice)sound(false);render();say(activityCue());return;}state.interaction=null;advance()}
 // Places the existing activities in the illustrated environment rather than on floating cards.
 // A single tabletop tissue box is touched twice; the underlying two-hit activity is unchanged.
 function stagePoint(kind,i){
@@ -146,8 +147,8 @@ function board(){
  if(a.gesture==="spot")return spotBoard();
  if(a.gesture==="match")return matchBoard(a);
  return '<div class="activity-board placed-board '+a.gesture+'" aria-label="'+esc(a.title)+'">'+a.targets.map((_,i)=>{
-  const [x,y]=stagePoint(kind,i),done=hits.includes(i),queued=kind==="tissue"&&(done||i!==hits.length),demo=!done&&i===a.targets.findIndex((_,j)=>!hits.includes(j));
-  return '<button class="stage-hit scene-object '+(done?'hit-done':'')+(demo?' demo-active':'')+'" data-hit="'+i+'" aria-label="'+esc(a.title)+' '+(i+1)+'" style="--x:'+x+'%;--y:'+y+'%" '+(done?"disabled":"")+(queued?" hidden":"")+'><span>'+svg(a.icons?.[i]||a.ic)+'</span>'+(a.gesture==='sequence'?'<i class="target-number">'+(i+1)+'</i>':'')+'<span class="tap-hint plus-demo" aria-hidden="true">'+prop("tap")+'</span>'+'</button>';
+  const [x,y]=stagePoint(kind,i),done=hits.includes(i),queued=kind==="tissue"&&(done||i!==hits.length),demo=!done&&i===a.targets.findIndex((_,j)=>!hits.includes(j)),grounded=i===0&&["tissue","pillow","water","blanket","note","book","foodcard","toy","gift","towel"].includes(kind);
+  return '<button class="stage-hit scene-object '+(done?'hit-done':'')+(demo?' demo-active':'')+(grounded?' grounded':'')+'" data-hit="'+i+'" aria-label="'+esc(a.title)+' '+(i+1)+'" style="--x:'+x+'%;--y:'+y+'%" '+(done?"disabled":"")+(queued?" hidden":"")+'><span>'+svg(a.icons?.[i]||a.ic)+'</span>'+(a.gesture==='sequence'?'<i class="target-number">'+(i+1)+'</i>':'')+'<span class="tap-hint plus-demo" aria-hidden="true">'+prop("tap")+'</span>'+'</button>';
  }).join("")+'<div class="mini-dots" aria-label="행동 '+hits.length+' / '+a.count+'">'+a.targets.map((_,i)=>'<b class="'+(hits.includes(i)?'filled':'')+'"></b>').join("")+'</div>'+(a.gesture==="drag"?'<div class="drag-arrow" style="--drag-x:80%"><span>끌어 봐</span></div>':'')+'</div>';
 }
 function initialObject(st){
@@ -169,7 +170,7 @@ state.interaction={kind:st[0],hits:[]};state.feedback=st[0]==="spot"?"어느 곳
 function markHit(i){
 if(!state.interaction||state.transition)return;
 const a=ACT[state.interaction.kind];if(!Number.isInteger(i)||i<0||i>=a.count||state.interaction.hits.includes(i))return;
-if(a.gesture==="sequence"&&i!==state.interaction.hits.length){state.feedback="반짝이는 그림부터 천천히 눌러 보자!";sound(false);render();say("plus-sequence");return;}state.interaction.hits.push(i);sound(true);clearTimeout(hintTimer);const hit=document.querySelector('[data-hit="'+i+'"]');if(hit){hit.classList.add("hit-done");hit.disabled=true;if(state.interaction.kind==="tissue"){hit.hidden=true;const next=document.querySelector('[data-hit="'+(i+1)+'"]');if(next)next.hidden=false}}const dots=document.querySelectorAll(".mini-dots b");if(dots[i])dots[i].classList.add("filled");document.querySelector(".mini-dots")?.setAttribute("aria-label","행동 "+state.interaction.hits.length+" / "+a.count);
+if(a.gesture==="sequence"&&i!==state.interaction.hits.length){state.feedback="반짝이는 그림부터 천천히 눌러 보자!";if(!persisted.voice)sound(false);render();say("plus-sequence");return;}state.interaction.hits.push(i);if(state.interaction.hits.length<a.count)sound(true);clearTimeout(hintTimer);const hit=document.querySelector('[data-hit="'+i+'"]');if(hit){hit.classList.add("hit-done");hit.disabled=true;if(state.interaction.kind==="tissue"){hit.hidden=true;const next=document.querySelector('[data-hit="'+(i+1)+'"]');if(next){next.hidden=false;next.classList.add("grounded","next-object")}}}const dots=document.querySelectorAll(".mini-dots b");if(dots[i])dots[i].classList.add("filled","just-confirmed");document.querySelector(".mini-dots")?.setAttribute("aria-label","행동 "+state.interaction.hits.length+" / "+a.count);
 if(state.interaction.hits.length===a.count){state.interaction=null;advance();}else{document.querySelectorAll(".demo-active").forEach(el=>el.classList.remove("demo-active"));document.querySelector("[data-hit=\""+a.targets.findIndex((_,j)=>!state.interaction.hits.includes(j))+"\"]")?.classList.add("demo-active");armIdle();}
 }
 let pointing=null;
@@ -184,7 +185,7 @@ function care(){
  const primaryLabel=state.interaction&&external?"힌트 보기":state.interaction?"한 번 더 도와주기":st[1];
  view.innerHTML='<article class="storybook-play care-play'+(external?' external-play':'')+'">'+
  '<section class="scene storybook-stage clinic-stage '+spaceFor(s)+(external?' compact':'')+((state.feedback||st[2]).length>34?' long-speech':'')+(s.title.length>14?' long-title':'')+'"><div class="clinic-decor" aria-hidden="true"></div>'+
- '<div class="case-heading play-plaque"><div><h2>'+esc(s.title)+'</h2></div><div class="case-progress"><span>돌봄 '+(state.step+1)+'/3</span>'+floral(state.step+(state.transition?1:0))+'</div></div>'+
+ '<div class="case-heading play-plaque"><div><h2>'+esc(s.title)+'</h2></div><div class="case-progress"><span>돌봄 '+(state.step+1)+'/3</span>'+floral(state.step+(state.transition?1:0),state.transition)+'</div></div>'+
  '<div class="speech cloth-cloud">'+esc(state.feedback||st[2])+'</div>'+
  '<div class="patient"><i class="ground-shadow" aria-hidden="true"></i>'+playAnimal(f,mood,state.transition?"react "+st[0]:"idle")+(state.transition?'<div class="reaction-prop '+st[0]+'">'+svg(st[0])+'</div>':'')+'</div>'+
  (!external?board():'')+initialObject(st)+'</section>'+
@@ -213,7 +214,7 @@ function render(){clearTimeout(hintTimer);document.body.dataset.page=state.page;
 function begin(f,s,step=0){state.friend=f;state.story=s;state.step=step;persisted.active={friend:f.id,story:s.id,step};save();go("care");readyStep();if(step===0)state.feedback=s.intro;render();stepVoice(step===0);}
 function advance(){
 if(state.page!=="care"||state.transition)return;
-clearTimeout(hintTimer);const f=state.friend,s=state.story,k=key(f,s),st=s.steps[state.step];state.transition=true;state.feedback=st[3];state.hint=false;sound(true);render();say(k+"-"+state.step+"-reaction",st[3]);
+clearTimeout(hintTimer);const f=state.friend,s=state.story,k=key(f,s),st=s.steps[state.step];state.transition=true;state.feedback=st[3];state.hint=false;if(!persisted.voice)sound(true);render();say(k+"-"+state.step+"-reaction",st[3]);
 stepTimer=setTimeout(()=>{
 if(state.page!=="care"||!state.transition)return;
 if(state.step===2){persisted.album[k]=true;persisted.active=null;save();go("done");if(persisted.voice)listen();}
@@ -226,7 +227,7 @@ else if(a==="story-back"){if(currentCategory){go("category");if(persisted.voice)
 else if(a==="recommend"){const all=ALL(),todo=all.filter(({f,s})=>!persisted.album[key(f,s)]),pool=todo.length?todo:all;const day=Math.floor(Date.now()/86400000),pick=pool[day%pool.length];if(pick){currentCategory=null;begin(pick.f,pick.s)}}
 else if(a==="care")activate();
 else if(a==="start-object")activateObject();
-else if(a==="cheer"&&!state.transition){state.feedback=COMMON.cheer;state.hint=!state.interaction;sound(false);render();say("cheer")}
+else if(a==="cheer"&&!state.transition){state.feedback=COMMON.cheer;state.hint=!state.interaction;render();say("cheer")}
 else if(a==="repeat"){listen()}
 else if(a==="restart"&&state.friend&&state.story)begin(state.friend,state.story);
 else if(a==="resume"){let x=persisted.active,f=x&&findFriend(x.friend),s=f&&findStory(f,x.story);if(s&&Number.isInteger(x.step)&&x.step>=0&&x.step<3)begin(f,s,x.step);}}

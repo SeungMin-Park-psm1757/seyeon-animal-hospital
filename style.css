@@ -427,3 +427,89 @@ body[data-page=care] .top .brand::after,body[data-page=done] .top .brand::after{
 .spot-choice.spot-hint{position:relative}
 .spot-choice.spot-hint::after{content:"";position:absolute;right:-4px;bottom:0;width:43px;height:43px;background:url("assets/props-v4/tap.webp") center/contain no-repeat;pointer-events:none;animation:plus-tap 1.55s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.spot-choice.spot-hint::after{animation:none}}
+
+/* V8: Warm storybook materials, tactile controls and earned-only celebrations.
+   Art and layout are intentionally unchanged; shadows only suggest real depth/contact. */
+:root{
+  --felt-red:#b95542;--felt-red-edge:#8e4432;--felt-red-light:#d7785e;
+  --linen:#fcf2d9;--linen-edge:#be9a60;--ink-warm:#634728;
+  --leaf-confirm:#759450;--leaf-dark:#4e6c34;
+}
+.cover-main,.play-dock .choice.primary{
+ background:linear-gradient(174deg,var(--felt-red-light) 0%,#c9694e 39%,var(--felt-red) 100%);
+ border:2px solid #a7533e;box-shadow:0 5px 0 var(--felt-red-edge),0 7px 7px #52302028;
+ text-shadow:none;color:#fff9ec;
+}
+.cover-main::after,.play-dock .choice.primary::after{border-color:#ffe0b7;opacity:.92}
+.play-dock .choice.encouragement,.dock-external .spot-choice,.cover-record,.cover-tile{
+ background:linear-gradient(176deg,#fff8e9 0%,var(--linen) 100%);
+ color:var(--ink-warm);border-color:var(--linen-edge);
+ box-shadow:0 3px 0 #b49a6957;
+}
+.play-dock .choice.encouragement .tool-art,.play-dock .choice.primary .tool-art,.cover-main .ui-art{filter:none}
+.play-dock .replay,body[data-page=care] .top .circle,body[data-page=done] .top .circle,.cover-round{
+ background:#fff8e8;border-color:#c8aa70;box-shadow:0 3px 0 #ab855960;
+}
+.play-plaque.case-heading{
+ background:#fff6df;border-color:#c39b63;box-shadow:inset 0 0 0 1px #fffdf1,0 2px 0 #98734628;
+}
+.storybook-stage .cloth-cloud.speech{background:#fff9e9;border-color:#fffdf2;box-shadow:inset 0 0 0 1.25px #d9b77d,0 2px 0 #b18b563b}
+.storybook-stage .cloth-cloud.speech::after{background:#fff9e9;box-shadow:1px 1px 0 #c19b633f}
+.play-dock{background:linear-gradient(#fff7e2,#faebcd);border-color:#c9a972;box-shadow:none}
+.cover-main,.cover-tile,.cover-record,.cover-resume,.cover-round,.top .circle,.friend-card,.recommend-card,
+.category-card,.story-btn,.album-card,.play-dock .choice,.play-dock .replay,.spot-choice,
+.home-tabs button,.reward-options .choice,.settings-inner>button,.back-btn,.small-btn{
+ transition:transform 125ms cubic-bezier(.2,.7,.25,1),box-shadow 125ms ease-out,background-color 125ms ease-out;
+ -webkit-tap-highlight-color:transparent;
+}
+.cover-main:active:not(:disabled),.play-dock .choice.primary:active:not(:disabled){
+ transform:translateY(4px) scale(.985);box-shadow:0 1px 0 var(--felt-red-edge);transition-duration:90ms
+}
+.cover-tile:active,.cover-record:active,.cover-resume:active,.cover-round:active,.top .circle:active,.friend-card:active,
+.recommend-card:active,.category-card:active,.story-btn:active,.album-card:active,.play-dock .choice.encouragement:active,
+.play-dock .replay:active,.spot-choice:active,.home-tabs button:active,.settings-inner>button:active,.back-btn:active,.small-btn:active{
+ transform:translateY(2px) scale(.985);box-shadow:0 1px 0 #8c6f3d4a;transition-duration:95ms
+}
+.storybook-stage .patient .animal,.storybook-stage.garden .reward .animal{filter:drop-shadow(0 2px 2px #47321e27)}
+.storybook-stage .patient .ground-shadow,.storybook-stage.garden .reward .ground-shadow{
+ background:radial-gradient(ellipse,#49351c59 4%,#6b513125 48%,transparent 75%);
+ filter:blur(1.4px);height:8%;bottom:1.6%;
+}
+.storybook-stage .scene-object{filter:none;transition:transform 125ms ease-out,opacity 140ms ease-out}
+.storybook-stage .scene-object>span:first-child{
+ position:relative;z-index:1;filter:drop-shadow(0 1px 1px #51382124);animation:none;
+}
+.storybook-stage .scene-object.demo-active>span:first-child{
+ filter:drop-shadow(1px 0 #fff3b4) drop-shadow(-1px 0 #fff3b4) drop-shadow(0 -1px #fff3b4) drop-shadow(0 1px 2px #69502a40);
+}
+.storybook-stage .scene-object.grounded::before{
+ content:"";position:absolute;left:11%;right:11%;bottom:5%;height:15%;border-radius:50%;
+ background:radial-gradient(ellipse,#4a321e75 0%,#61432635 45%,transparent 76%);filter:blur(1px);
+ pointer-events:none;z-index:0;
+}
+.storybook-stage .scene-object:active:not(:disabled){transform:translate(-50%,-50%) scale(.93);transition-duration:90ms}
+.storybook-stage .scene-object.hit-done{opacity:.48;}
+.storybook-stage .scene-object.hit-done::after{
+ content:"✓";display:grid;place-items:center;position:absolute;top:0;right:0;width:25px;height:25px;
+ font:700 19px/1 system-ui,sans-serif;color:#fff9e9;background:var(--leaf-confirm);
+ border:2px solid #fdf2d3;border-radius:50%;z-index:3;pointer-events:none;animation:careStamp .33s ease-out both
+}
+.storybook-stage .mini-dots b.filled{background:var(--leaf-confirm);box-shadow:inset 0 -1px 0 var(--leaf-dark)}
+.storybook-stage .mini-dots b.just-confirmed,.flowers .just-earned{animation:careStamp .38s cubic-bezier(.23,.75,.46,1.18) both}
+.storybook-stage .scene-object.next-object>span:first-child{animation:smallSettle .24s ease-out both}
+.storybook-stage .scene-object .plus-demo{z-index:3}
+.storybook-stage .patient .idle{animation:storyBreath 5s ease-in-out infinite}
+.storybook-stage .patient .animal.react{animation:careSmile .55s ease-out both;transform-origin:50% 88%}
+@keyframes careStamp{0%{transform:scale(.75);opacity:.35}55%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes smallSettle{0%{transform:translateY(2px) scale(.94)}100%{transform:none}}
+@keyframes careSmile{0%{transform:scale(.98)}45%{transform:translateY(-3px) scale(1.025)}100%{transform:none}}
+.storybook-stage.garden .reward .medal{filter:drop-shadow(0 3px 2px #624a244d);animation:stickerWelcome .72s .1s ease-out both}
+.storybook-stage.garden .reward-sparkles{animation:earnedTwinkle .85s .3s ease-in-out both;text-shadow:0 1px 0 #d18a3966}
+.storybook-stage.garden .reward .animal{animation:happyWave .85s ease-out both}
+.storybook-stage.garden .completion-title .ribbon{background:#fff4d3;border-color:#bba05f;box-shadow:none}
+@keyframes stickerWelcome{0%{opacity:0;transform:translateY(6px) scale(.88)}65%{opacity:1;transform:scale(1.035)}100%{opacity:1;transform:none}}
+@keyframes earnedTwinkle{0%{opacity:0;transform:scale(.9)}45%{opacity:1;transform:scale(1.06)}100%{opacity:.42;transform:none}}
+@media(prefers-reduced-motion:reduce){
+ .cover-main,.cover-tile,.cover-record,.cover-resume,.cover-round,.top .circle,.friend-card,.recommend-card,.category-card,.story-btn,.album-card,.play-dock .choice,.play-dock .replay,.spot-choice,.home-tabs button,.reward-options .choice,.settings-inner>button,.back-btn,.small-btn,.storybook-stage .scene-object{transition:none!important}
+ .storybook-stage .patient .animal,.storybook-stage .reward .animal,.storybook-stage .reward .medal,.storybook-stage .reward-sparkles,.storybook-stage .mini-dots .filled,.flowers .just-earned,.storybook-stage .scene-object.hit-done::after,.storybook-stage .scene-object.next-object>span:first-child{animation:none!important}
+}
