@@ -31,6 +31,8 @@ const total=()=>ALL().length;
 const completed=()=>ALL().filter(({f,s})=>persisted.album[key(f,s)]).length;
 const category=(s)=>s.category||"daily";
 let currentCategory=null,albumFriend="all",homeMode="friends";
+const routeStack=[];
+function routeSnapshot(){return {page:state.page,friend:state.friend?.id,story:state.story?.id,step:state.step,homeMode,currentCategory,albumFriend};}
 function labelCat(c){return CATS[c]?.[0]||"일상 돌봄"}
 function categoryStrip(){return '<section class="category-panel"><div class="section-caption"><h2>어디가 불편할까?</h2><span>'+total()+'가지 이야기</span></div><div class="category-grid">'+Object.entries(CATS).map(([c,a])=>'<button class="category-card" data-category="'+c+'" style="--case-color:'+a[2]+'"><span class="category-icon">'+svg(a[1])+'</span><span><b>'+a[0]+'</b><small>'+ALL().filter(x=>category(x.s)===c).length+'가지</small></span></button>').join("")+'</div></section>'}
 function caseCard(f,s,withFriend=false){const done=Boolean(persisted.album[key(f,s)]);const a=CATS[category(s)];return '<button class="story-btn case-card" data-case="'+key(f,s)+'" style="--case-color:'+a[2]+'"><span class="button-icon">'+(s.area?prop(s.area):svg(s.icon))+'</span><span class="button-copy"><span class="case-chip">'+labelCat(category(s))+(s.area?' · '+AREA[s.area]:'')+'</span><b>'+esc((withFriend?f.name+' · ':'')+s.title)+'</b><small>'+esc(s.brief)+'</small></span><span class="case-status">'+(done?ui("star"):svg("next"))+'</span></button>'}
@@ -72,7 +74,28 @@ $("voiceToggle").classList.toggle("muted",!persisted.voice);
 $("musicToggle").classList.toggle("muted",!persisted.music);
 }
 function resetTimers(){clearTimeout(hintTimer);clearTimeout(stepTimer);stopVoice();}
-function go(page){resetTimers();idleUsed=false;state.page=page;state.transition=false;state.feedback="";state.hint=false;state.interaction=null;render();syncMusic();}
+function go(page,track=true){
+ if(track){
+  if(page==="home")routeStack.length=0;
+  else if(state.page!==page&&!(state.page==="care"&&page==="done")){
+   if(routeStack.at(-1)?.page===page)routeStack.pop();
+   else routeStack.push(routeSnapshot());
+  }
+ }
+ resetTimers();idleUsed=false;state.page=page;state.transition=false;state.feedback="";state.hint=false;state.interaction=null;render();syncMusic();
+}
+function returnScreen(){
+ const r=routeStack.pop();
+ if(!r){if(state.page!=="home")go("home");return;}
+ homeMode=r.homeMode||"friends";currentCategory=r.currentCategory||null;albumFriend=r.albumFriend||"all";
+ state.friend=findFriend(r.friend)||state.friend;state.story=findStory(state.friend,r.story)||state.story;
+ if(r.page==="care"&&state.friend&&state.story){
+  const a=persisted.active;
+  if(!a||a.friend!==state.friend.id||a.story!==state.story.id){go("done",false);if(persisted.voice)listen();return;}
+  state.step=a.step;go("care",false);readyStep(a.hits);render();stepVoice();return;
+ }
+ state.step=r.step??0;go(r.page,false);if(persisted.voice)listen();
+}
 function btn(label,ic,attr,klass="story-btn",sub=""){return '<button class="'+klass+'" '+attr+'><span class="button-icon">'+svg(ic)+'</span><span class="button-copy">'+esc(label)+(sub?'<small>'+esc(sub)+'</small>':'')+'</span></button>'}
 function home(){
  const active=persisted.active,f=active&&findFriend(active.friend),s=f&&findStory(f,active.story);
@@ -122,7 +145,8 @@ function armIdle(){
  if(idleUsed||audioBusy||state.transition||!persisted.voice||$("settingsDialog")?.open)return;
  hintTimer=setTimeout(()=>{if(state.transition||idleUsed)return;idleUsed=true;if(state.page==="care"&&state.interaction){state.interaction.showHint=true;state.hint=true;render();const a=ACT[state.interaction.kind];say(a.gesture==="sequence"?"plus-sequence":activityCue());}else{const id=contextCue();if(id)say(id);}},14000);
 }
-function readyStep(){const st=state.story.steps[state.step];state.interaction={kind:st[0],hits:[]};state.hint=false;idleUsed=false;}
+function readyStep(savedHits=[]){const st=state.story.steps[state.step],a=ACT[st[0]],hits=Array.isArray(savedHits)?[...new Set(savedHits.filter(i=>Number.isInteger(i)&&i>=0&&i<a.count))]:[];if(hits.length>=a.count)hits.length=0;state.interaction={kind:st[0],hits};state.hint=false;idleUsed=false;}
+function saveStepHits(){if(state.interaction&&persisted.active){persisted.active.hits=state.interaction.hits.slice();save()}}
 function stepVoice(includeIntro=false){const k=key(state.friend,state.story),step=state.step;if(includeIntro&&persisted.voice)say(k+"-intro",state.story.intro,()=>{if(state.page==="care"&&state.step===step&&!state.transition&&state.interaction)say(activityCue());});else say(activityCue());}
 function spotChoices(){
 const target=state.story.area;const pool=["head","belly","foot","ear","paw","heart"].filter(x=>x!==target);
@@ -170,7 +194,7 @@ state.interaction={kind:st[0],hits:[]};state.feedback=st[0]==="spot"?"어느 곳
 function markHit(i){
 if(!state.interaction||state.transition)return;
 const a=ACT[state.interaction.kind];if(!Number.isInteger(i)||i<0||i>=a.count||state.interaction.hits.includes(i))return;
-if(a.gesture==="sequence"&&i!==state.interaction.hits.length){state.feedback="반짝이는 그림부터 천천히 눌러 보자!";if(!persisted.voice)sound(false);render();say("plus-sequence");return;}state.interaction.hits.push(i);if(state.interaction.hits.length<a.count)sound(true);clearTimeout(hintTimer);const hit=document.querySelector('[data-hit="'+i+'"]');if(hit){hit.classList.add("hit-done");hit.disabled=true;if(state.interaction.kind==="tissue"){hit.hidden=true;const next=document.querySelector('[data-hit="'+(i+1)+'"]');if(next){next.hidden=false;next.classList.add("grounded","next-object")}}}const dots=document.querySelectorAll(".mini-dots b");if(dots[i])dots[i].classList.add("filled","just-confirmed");document.querySelector(".mini-dots")?.setAttribute("aria-label","행동 "+state.interaction.hits.length+" / "+a.count);
+if(a.gesture==="sequence"&&i!==state.interaction.hits.length){state.feedback="반짝이는 그림부터 천천히 눌러 보자!";if(!persisted.voice)sound(false);render();say("plus-sequence");return;}state.interaction.hits.push(i);if(state.interaction.hits.length<a.count){saveStepHits();sound(true);}clearTimeout(hintTimer);const hit=document.querySelector('[data-hit="'+i+'"]');if(hit){hit.classList.add("hit-done");hit.disabled=true;if(state.interaction.kind==="tissue"){hit.hidden=true;const next=document.querySelector('[data-hit="'+(i+1)+'"]');if(next){next.hidden=false;next.classList.add("grounded","next-object")}}}const dots=document.querySelectorAll(".mini-dots b");if(dots[i])dots[i].classList.add("filled","just-confirmed");document.querySelector(".mini-dots")?.setAttribute("aria-label","행동 "+state.interaction.hits.length+" / "+a.count);
 if(state.interaction.hits.length===a.count){state.interaction=null;advance();}else{document.querySelectorAll(".demo-active").forEach(el=>el.classList.remove("demo-active"));document.querySelector("[data-hit=\""+a.targets.findIndex((_,j)=>!state.interaction.hits.includes(j))+"\"]")?.classList.add("demo-active");armIdle();}
 }
 let pointing=null;
@@ -211,10 +235,10 @@ const all=ALL().filter(x=>albumFriend==="all"||x.f.id===albumFriend);
 view.innerHTML='<div class="album-head"><h2>친구들의 추억 앨범</h2><p>'+completed()+' / '+total()+' 이야기를 함께했어요!</p></div><div class="album-filters">'+[{id:"all",name:"모두"},...FRIENDS].map(f=>'<button data-album-filter="'+f.id+'" class="'+(albumFriend===f.id?'selected':'')+'">'+f.name+'</button>').join("")+'</div><div class="album-grid">'+all.map(({f,s})=>{const yes=Boolean(persisted.album[key(f,s)]);return '<button class="album-card '+(yes?'earned':'not-yet')+'" data-album="'+key(f,s)+'" aria-label="'+f.name+' '+s.title+' '+(yes?'완성':'아직')+'"><div class="album-art">'+animal(f,yes?'delighted':'idle')+'<span class="stamp">'+(s.area?prop(s.area):svg(s.icon))+'</span></div><b>'+f.name+'</b><small>'+s.title+'</small><span class="album-state">'+(yes?'함께했어요':'함께 놀아요')+'</span></button>'}).join("")+'</div>'+btn("마을로 돌아가기","home",'data-action="home"',"back-btn");
 }
 function render(){clearTimeout(hintTimer);document.body.dataset.page=state.page;controls();if(state.page==="home")home();else if(state.page==="browse")browse();else if(state.page==="stories")stories();else if(state.page==="category")categoryPage();else if(state.page==="care")care();else if(state.page==="done")done();else if(state.page==="album")album();window.scrollTo(0,0);document.body.dataset.page=state.page;}
-function begin(f,s,step=0){state.friend=f;state.story=s;state.step=step;persisted.active={friend:f.id,story:s.id,step};save();go("care");readyStep();if(step===0)state.feedback=s.intro;render();stepVoice(step===0);}
+function begin(f,s,step=0,resume=false){const a=persisted.active,hits=resume&&a?.friend===f.id&&a?.story===s.id&&a?.step===step?a.hits:[];state.friend=f;state.story=s;state.step=step;persisted.active={friend:f.id,story:s.id,step,hits};save();go("care");readyStep(hits);if(step===0&&!resume)state.feedback=s.intro;render();stepVoice(step===0&&!resume);}
 function advance(){
 if(state.page!=="care"||state.transition)return;
-clearTimeout(hintTimer);const f=state.friend,s=state.story,k=key(f,s),st=s.steps[state.step];state.transition=true;state.feedback=st[3];state.hint=false;if(!persisted.voice)sound(true);render();say(k+"-"+state.step+"-reaction",st[3]);
+clearTimeout(hintTimer);const f=state.friend,s=state.story,k=key(f,s),st=s.steps[state.step];state.transition=true;state.feedback=st[3];state.hint=false;/* Persist the completed action before the reaction finishes, so Back never discards it. */if(state.step===2){persisted.album[k]=true;persisted.active=null}else persisted.active={friend:f.id,story:s.id,step:state.step+1,hits:[]};save();if(!persisted.voice)sound(true);render();say(k+"-"+state.step+"-reaction",st[3]);
 stepTimer=setTimeout(()=>{
 if(state.page!=="care"||!state.transition)return;
 if(state.step===2){persisted.album[k]=true;persisted.active=null;save();go("done");if(persisted.voice)listen();}
@@ -223,14 +247,14 @@ else{state.step++;persisted.active={friend:f.id,story:s.id,step:state.step};save
 }
 function action(a){if(a==="home"){currentCategory=null;homeMode="friends";go("home");if(persisted.voice)listen()}
 else if(a==="browse-friends"){homeMode="friends";go("browse");if(persisted.voice)listen()}else if(a==="browse-symptoms"||a==="symptom-jump"){homeMode="symptoms";go("browse");if(persisted.voice)listen()}else if(a==="voice-home"){listen()}else if(a==="settings"){openSettings()} else if(a==="album"){go("album");if(persisted.voice)listen()}
-else if(a==="story-back"){if(currentCategory){go("category");if(persisted.voice)listen()}else if(state.friend){go("stories");if(persisted.voice)listen()}else go("home")}
+else if(a==="story-back"){returnScreen()}
 else if(a==="recommend"){const all=ALL(),todo=all.filter(({f,s})=>!persisted.album[key(f,s)]),pool=todo.length?todo:all;const day=Math.floor(Date.now()/86400000),pick=pool[day%pool.length];if(pick){currentCategory=null;begin(pick.f,pick.s)}}
 else if(a==="care")activate();
 else if(a==="start-object")activateObject();
 else if(a==="cheer"&&!state.transition){state.feedback=COMMON.cheer;state.hint=!state.interaction;render();say("cheer")}
 else if(a==="repeat"){listen()}
 else if(a==="restart"&&state.friend&&state.story)begin(state.friend,state.story);
-else if(a==="resume"){let x=persisted.active,f=x&&findFriend(x.friend),s=f&&findStory(f,x.story);if(s&&Number.isInteger(x.step)&&x.step>=0&&x.step<3)begin(f,s,x.step);}}
+else if(a==="resume"){let x=persisted.active,f=x&&findFriend(x.friend),s=f&&findStory(f,x.story);if(s&&Number.isInteger(x.step)&&x.step>=0&&x.step<3)begin(f,s,x.step,true);}}
 view.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;
 if(b.dataset.homeMode){homeMode=b.dataset.homeMode;resetTimers();idleUsed=false;render();if(persisted.voice)listen();return} if(b.dataset.spot!==undefined)chooseSpot(b.dataset.spot);else if(b.dataset.match!==undefined)chooseMatch(+b.dataset.match);else if(b.dataset.category){currentCategory=b.dataset.category;go("category");if(persisted.voice)listen()}
 else if(b.dataset.albumFilter){albumFriend=b.dataset.albumFilter;render()}
@@ -248,6 +272,47 @@ $("settingsVoice").onclick=()=>{persisted.voice=!persisted.voice;save();controls
 $("settingsMusic").onclick=()=>{$("musicToggle").click();updateSettings()};
 $("settingsClose").onclick=()=>$("settingsDialog").close();$("settingsDialog").addEventListener("close",()=>armIdle());
 $("settingsDialog").addEventListener("click",e=>{if(e.target===$("settingsDialog"))$("settingsDialog").close()});
+// Android/browser Back: one same-document sentinel. It is not a growing page-history trap.
+const BACK_MARK="seyeon-hospital-back-v1";
+let guardEnabled=true,exitRequested=false,exitPhase="idle",exitDialog=$("exitDialog"),exitView=$("exitView"),guardId=history.state?.hospitalBackId||Math.random().toString(36).slice(2);
+function guardState(kind){return {...(history.state||{}),hospitalBack:BACK_MARK,hospitalBackId:guardId,hospitalBackKind:kind}}
+function armBackGuard(){
+ if(!guardEnabled)return;
+ if(history.state?.hospitalBack===BACK_MARK&&history.state.hospitalBackKind==="guard")return;
+ history.replaceState(guardState("base"),"",location.href);
+ history.pushState(guardState("guard"),"",location.href);
+}
+function closeExit(){if(exitDialog.open)exitDialog.close();if(guardEnabled)armBackGuard()}
+function askExit(){stopVoice();stopFx();clearTimeout(hintTimer);if(!exitDialog.open){exitDialog.showModal();$("exitContinue").focus()}}
+function leaveGame(){
+ if(exitRequested)return;
+ exitRequested=true;guardEnabled=false;resetTimers();stopFx();if(musicAudio)musicAudio.pause();closeExit();
+ exitView.hidden=false;view.hidden=true;$("app").classList.add("is-exited");
+ // Drop the sentinel first. A second Back exits to a previous document, if present.
+ exitPhase=history.state?.hospitalBack===BACK_MARK&&history.state.hospitalBackKind==="guard"?"dropping":"released";history.back();
+}
+function reenter(){
+ exitRequested=false;exitPhase="idle";guardEnabled=true;exitView.hidden=true;view.hidden=false;$("app").classList.remove("is-exited");
+ armBackGuard();action("home");
+}
+window.addEventListener("popstate",()=>{
+ if(exitRequested){if(exitPhase==="dropping"){exitPhase="released";if(history.state?.hospitalBack===BACK_MARK&&history.state.hospitalBackKind==="base")history.back();}return;}
+ if(!guardEnabled)return;
+ armBackGuard();
+ if(exitDialog.open){closeExit();return}
+ if($("settingsDialog")?.open){$("settingsDialog").close();return}
+ if(state.page==="home")askExit();else returnScreen();
+});
+exitDialog.addEventListener("cancel",e=>{e.preventDefault();closeExit()});
+exitDialog.addEventListener("click",e=>{if(e.target===exitDialog)closeExit()});
+$("exitContinue").onclick=closeExit;$("exitLeave").onclick=leaveGame;$("exitRestart").onclick=reenter;
+// Initial same-document sentinel is established without modifying the URL.
+armBackGuard();
+// Real trusted interaction also restores the sentinel if a browser discarded it.
+document.addEventListener("pointerdown",e=>{if(e.isTrusted&&guardEnabled)armBackGuard()},{capture:true});
+document.addEventListener("keydown",e=>{if(e.isTrusted&&guardEnabled)armBackGuard()},{capture:true});
+window.addEventListener("pageshow",e=>{if(e.persisted&&exitRequested){exitView.hidden=false;view.hidden=true;}else if(guardEnabled)armBackGuard()});
+
 document.querySelectorAll("[data-icon]").forEach(el=>el.innerHTML=icon(el.dataset.icon));
 render();
 if(persisted.voice&&navigator.userActivation?.hasBeenActive)listen();
