@@ -411,3 +411,19 @@ body[data-page=care] .top .brand::after,body[data-page=done] .top .brand::after{
  .external-play .storybook-stage.compact .patient,.external-play .storybook-stage.long-speech.compact .patient{height:36%;bottom:21%}
  .storybook-stage.long-speech:not(.compact) .patient{height:34%;bottom:22%}
 }
+
+/* PLUS visible child-sized demonstrations */
+.plus-demo{display:none!important;pointer-events:none!important}
+.demo-active:not(.hit-done) .plus-demo{display:grid!important;transform-origin:center;animation:plus-tap 1.55s ease-in-out infinite}
+.placed-board.drag .demo-active .plus-demo{animation:plus-drag 2.1s ease-in-out infinite}
+.placed-board.wipe .demo-active .plus-demo{animation:plus-wipe 1.6s ease-in-out infinite}
+@keyframes plus-tap{0%,100%{transform:translate(0,4px) scale(1)}42%{transform:translate(0,-7px) scale(.87)}62%{transform:translate(0,4px) scale(1.03)}}
+@keyframes plus-drag{0%,15%,100%{transform:translate(5px,6px)}48%,72%{transform:translate(-33px,-16px)}}
+@keyframes plus-wipe{0%,100%{transform:translate(-12px,0) rotate(-8deg)}50%{transform:translate(16px,0) rotate(10deg)}}
+@media(prefers-reduced-motion:reduce){.plus-demo{animation:none!important}}
+#voiceToggle,.cover-round[data-action="voice-home"],.replay{touch-action:manipulation}
+#voiceToggle:focus-visible,.cover-round:focus-visible,.replay:focus-visible{outline:3px solid #9b633c;outline-offset:2px}
+
+.spot-choice.spot-hint{position:relative}
+.spot-choice.spot-hint::after{content:"";position:absolute;right:-4px;bottom:0;width:43px;height:43px;background:url("assets/props-v4/tap.webp") center/contain no-repeat;pointer-events:none;animation:plus-tap 1.55s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.spot-choice.spot-hint::after{animation:none}}

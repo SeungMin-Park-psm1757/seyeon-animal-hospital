@@ -17,10 +17,10 @@ const ui=id=>'<img class="ui-art" alt="" aria-hidden="true" draggable="false" sr
 const playArt=id=>'<img class="play-art" src="assets/storybook-v6/'+id+'.webp" alt="" aria-hidden="true" draggable="false">';
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 let storeKey="seyeon.hospital.local.v1";
-let persisted={album:{},active:null,voice:true,music:false};
+let persisted={album:{},active:null,voice:true,music:false,sfx:true};
 try{const raw=localStorage.getItem(storeKey);if(raw)Object.assign(persisted,JSON.parse(raw));}catch{}
 if(!persisted.album || typeof persisted.album!=="object")persisted.album={};
-let state={page:"home",friend:null,story:null,step:0,transition:false,feedback:"",hint:false,interaction:null}, voiceAudio=null, musicAudio=null, musicName=null, audioNonce=0,hintTimer=null,stepTimer=null,ctx=null;
+let state={page:"home",friend:null,story:null,step:0,transition:false,feedback:"",hint:false,interaction:null}, voiceAudio=null, musicAudio=null, musicName=null, audioNonce=0,hintTimer=null,stepTimer=null,ctx=null,audioBusy=false,idleUsed=false;
 const findFriend=(id)=>FRIENDS.find(x=>x.id===id);
 const findStory=(f,id)=>f?.stories.find(s=>s.id===id);
 const key=(f,s)=>f.id+"-"+s.id;
@@ -46,36 +46,36 @@ function playAnimal(f,mood="idle",extra=""){
  return '<img alt="'+esc(f.name)+' '+esc(f.species)+'" class="animal '+extra+'" src="assets/storybook-v6/'+f.id+'-'+pose+'.webp">';
 }
 const room='<div class="clinic-decor" aria-hidden="true"><div class="shelf"><span></span><span></span><span></span></div><div class="window"><div class="sun"></div><div class="hill"></div><div class="hill h2"></div><div class="window-cross"></div></div><div class="plant"><i></i><i></i><i></i><b></b></div><div class="rug"></div><div class="wall-stars"><i>✦</i><i>✦</i><i>✧</i></div></div>';
-function stopVoice(){audioNonce++;if(voiceAudio){voiceAudio.pause();voiceAudio=null;}try{speechSynthesis.cancel()}catch{}if(musicAudio)musicAudio.volume=.20}
-function say(id,txt){
+function stopVoice(){audioNonce++;audioBusy=false;if(voiceAudio){voiceAudio.pause();voiceAudio=null;}try{speechSynthesis.cancel()}catch{}if(musicAudio)musicAudio.volume=.20}
+function say(id,txt,after){
 if(!persisted.voice)return;
-const nonce=audioNonce+1;stopVoice();
+const nonce=audioNonce+1;stopVoice();audioBusy=true;clearTimeout(hintTimer);
 if(musicAudio)musicAudio.volume=.07;
-const entry=VOICE[id],line=txt||entry?.text||"",finish=()=>{if(nonce===audioNonce&&musicAudio)musicAudio.volume=.20;};
-const fallback=()=>{if(nonce!==audioNonce||!persisted.voice){finish();return;}
+const entry=VOICE[id],line=txt||entry?.text||"";let finished=false;const finish=()=>{if(finished||nonce!==audioNonce)return;finished=true;audioBusy=false;voiceAudio=null;if(musicAudio)musicAudio.volume=.20;if(after)after();else armIdle();};
+let fellBack=false;const fallback=()=>{if(fellBack)return;fellBack=true;if(nonce!==audioNonce||!persisted.voice){finish();return;}
 try{const v=speechSynthesis.getVoices().find(v=>v.localService && /^ko/i.test(v.lang));
 if(v&&line){const u=new SpeechSynthesisUtterance(line);u.voice=v;u.lang="ko-KR";u.rate=.92;u.pitch=1.03;u.onend=finish;u.onerror=finish;speechSynthesis.speak(u)}else finish();
 }catch{finish()}
 };
 if(entry && AVAILABLE_VOICE.includes(entry.file)){const a=new Audio("assets/voice/"+entry.file);voiceAudio=a;a.volume=.9;a.onended=finish;a.onerror=fallback;a.play().catch(()=>{if(voiceAudio===a)voiceAudio=null;fallback()});}else fallback();
 }
-function sound(ok){if(!persisted.voice)return;try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==="suspended")ctx.resume();let o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";const t=ctx.currentTime;o.frequency.setValueAtTime(ok?620:320,t);o.frequency.exponentialRampToValueAtTime(ok?360:235,t+.12);g.gain.setValueAtTime(.075,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.145)}catch{}}
+function sound(ok){if(!persisted.sfx)return;try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==="suspended")ctx.resume();let o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";const t=ctx.currentTime;o.frequency.setValueAtTime(ok?620:320,t);o.frequency.exponentialRampToValueAtTime(ok?360:235,t+.12);g.gain.setValueAtTime(.075,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.145)}catch{}}
 function currentMusic(){if(state.page==="care")return "clinic-care.mp3";if(state.page==="done")return "clinic-done.mp3";return "clinic-home.mp3"}
 function syncMusic(){if(!persisted.music){if(musicAudio)musicAudio.pause();return;}const wanted=currentMusic();if(!AVAILABLE_MUSIC.includes(wanted)){if(musicAudio)musicAudio.pause();return;}if(musicAudio&&wanted===musicName){if(musicAudio.paused)musicAudio.play().catch(()=>{});return;}
 if(musicAudio)musicAudio.pause();musicName=wanted;const a=new Audio("assets/music/"+wanted);musicAudio=a;a.loop=state.page!=="done";a.volume=.2;a.play().catch(()=>{});}
 function controls(){
 $("albumCount").textContent=completed();
-$("voiceToggle").setAttribute("aria-pressed",String(persisted.voice));
+$("voiceToggle").setAttribute("aria-label",persisted.voice?"안내 다시 듣기":"안내 목소리 켜기");
 $("musicToggle").setAttribute("aria-pressed",String(persisted.music));
 $("voiceToggle").classList.toggle("muted",!persisted.voice);
 $("musicToggle").classList.toggle("muted",!persisted.music);
 }
 function resetTimers(){clearTimeout(hintTimer);clearTimeout(stepTimer);stopVoice();}
-function go(page){resetTimers();state.page=page;state.transition=false;state.feedback="";state.hint=false;state.interaction=null;render();syncMusic();}
+function go(page){resetTimers();idleUsed=false;state.page=page;state.transition=false;state.feedback="";state.hint=false;state.interaction=null;render();syncMusic();}
 function btn(label,ic,attr,klass="story-btn",sub=""){return '<button class="'+klass+'" '+attr+'><span class="button-icon">'+svg(ic)+'</span><span class="button-copy">'+esc(label)+(sub?'<small>'+esc(sub)+'</small>':'')+'</span></button>'}
 function home(){
  const active=persisted.active,f=active&&findFriend(active.friend),s=f&&findStory(f,active.story);
- view.innerHTML='<section class="cover"><h2 class="sr-only">세연이의 동물병원</h2><div class="cover-illustration"><img class="cover-image" src="assets/storybook-v5/title-clinic.webp" alt="따뜻한 햇살이 드는 동물병원에서 토토, 몽몽, 팡팡, 코코, 두두가 웃고 있어요"><div class="cover-controls"><button class="cover-round '+(!persisted.voice?'muted':'')+'" data-action="voice-home" aria-label="목소리 켜기 또는 끄기" aria-pressed="'+persisted.voice+'">'+svg("sound")+'</button><button class="cover-round" data-action="settings" aria-label="설정">'+svg("gear")+'</button></div></div><nav class="cover-menu" aria-label="놀이 시작"><button class="cover-main stitched" data-action="recommend">'+ui("care")+'<b>친구 치료하기</b></button><div class="cover-options"><button class="cover-tile" data-action="browse-friends">'+ui("friends")+'<b>친구로 찾기</b></button><button class="cover-tile" data-action="browse-symptoms">'+ui("symptoms")+'<b>증상으로 찾기</b></button></div><button class="cover-record" data-action="album">'+ui("record")+'<b>치료 기록</b><small>'+completed()+' / '+total()+'</small></button>'+
+ view.innerHTML='<section class="cover"><h2 class="sr-only">세연이의 동물병원</h2><div class="cover-illustration"><img class="cover-image" src="assets/storybook-v5/title-clinic.webp" alt="따뜻한 햇살이 드는 동물병원에서 토토, 몽몽, 팡팡, 코코, 두두가 웃고 있어요"><div class="cover-controls"><button class="cover-round '+(!persisted.voice?'muted':'')+'" data-action="voice-home" aria-label="안내 다시 듣기">'+svg("sound")+'</button><button class="cover-round" data-action="settings" aria-label="설정">'+svg("gear")+'</button></div></div><nav class="cover-menu" aria-label="놀이 시작"><button class="cover-main stitched" data-action="recommend">'+ui("care")+'<b>친구 치료하기</b></button><div class="cover-options"><button class="cover-tile" data-action="browse-friends">'+ui("friends")+'<b>친구로 찾기</b></button><button class="cover-tile" data-action="browse-symptoms">'+ui("symptoms")+'<b>증상으로 찾기</b></button></div><button class="cover-record" data-action="album">'+ui("record")+'<b>치료 기록</b><small>'+completed()+' / '+total()+'</small></button>'+
  (f&&s&&Number.isInteger(active.step)&&active.step>=0&&active.step<3?'<button class="cover-resume" data-action="resume">'+ui("star")+'<span><b>'+f.name+'와 이어서 놀기</b><small>'+esc(s.title)+'</small></span>'+svg("next")+'</button>':'')+'</nav></section>';
 }
 function browse(){
@@ -112,6 +112,17 @@ teacher:{title:"선생님을 불러요",hint:"안내 그림을 톡 눌러 봐",t
 gift:{title:"선물을 꾸며요!",hint:"상자와 하트를 차례대로 눌러 봐",targets:[[76,76],[18,62]],count:2,ic:"gift",gesture:"find"}
 };
 function spaceFor(s){if(s.room)return s.room;return ["shy","lost","lonely"].includes(s.id)?"waiting":(["tired","sleep","soft","walk"].includes(s.id)?"rest":"clinic")}
+const EXTRA_ACTIONS={pillow:"plus-pillow",shade:"plus-shade",note:"plus-note"};
+function activityCue(){const kind=state.story.steps[state.step][0];return kind==="spot"&&state.story.area?"plus-spot-"+state.story.area:EXTRA_ACTIONS[kind]||"activity-"+kind;}
+function contextCue(){if(state.page==="care")return state.transition?key(state.friend,state.story)+"-"+state.step+"-reaction":activityCue();return {home:"plus-home",browse:homeMode==="friends"?"plus-friends":"plus-symptoms",stories:"plus-stories",category:"plus-stories",done:"plus-done",album:"plus-album"}[state.page];}
+function listen(){if(!persisted.voice){persisted.voice=true;save();controls();if(state.page==="home")render()}const id=contextCue();if(id)say(id);}
+function armIdle(){
+ clearTimeout(hintTimer);
+ if(idleUsed||audioBusy||state.transition||!persisted.voice||$("settingsDialog")?.open)return;
+ hintTimer=setTimeout(()=>{if(state.transition||idleUsed)return;idleUsed=true;if(state.page==="care"&&state.interaction){state.interaction.showHint=true;state.hint=true;render();const a=ACT[state.interaction.kind];say(a.gesture==="sequence"?"plus-sequence":activityCue());}else{const id=contextCue();if(id)say(id);}},14000);
+}
+function readyStep(){const st=state.story.steps[state.step];state.interaction={kind:st[0],hits:[]};state.hint=false;idleUsed=false;}
+function stepVoice(includeIntro=false){const k=key(state.friend,state.story),step=state.step;if(includeIntro&&persisted.voice)say(k+"-intro",state.story.intro,()=>{if(state.page==="care"&&state.step===step&&!state.transition&&state.interaction)say(activityCue());});else say(activityCue());}
 function spotChoices(){
 const target=state.story.area;const pool=["head","belly","foot","ear","paw","heart"].filter(x=>x!==target);
 const group={head:"face",nose:"face",throat:"face",eyes:"face",ear:"face",teeth:"face",belly:"torso",back:"torso",heart:"torso",arm:"limb",paw:"limb",foot:"limb",knee:"limb",ankle:"limb",tail:"limb"};
@@ -119,8 +130,8 @@ const opts=pool.filter(x=>group[x]!==group[target]).slice(0,2);const idx=(state.
 }
 function spotBoard(){if(!state.interaction||state.interaction.kind!=="spot")return "";const opts=spotChoices();return '<div class="spot-board" aria-label="불편한 곳 찾기"><div class="spot-caption">어느 곳이 불편하다고 했지?</div><div class="spot-options">'+opts.map(x=>'<button class="spot-choice '+(state.interaction.showHint&&x===state.story.area?'spot-hint':'')+'" data-spot="'+x+'" aria-label="'+AREA[x]+'"><span>'+prop(x)+'</span><b>'+AREA[x]+'</b></button>').join("")+'</div></div>'}
 function matchBoard(a){return '<div class="activity-board match-board" aria-label="'+a.title+'"><div class="match-options">'+a.icons.map((x,i)=>'<button class="spot-choice '+(state.interaction.showHint&&i===a.correct?'spot-hint':'')+'" data-match="'+i+'" aria-label="'+({toy:"인형",book:"그림책",badge:"별 카드",foodcard:"간식 그림"}[x]||x)+'"><span>'+svg(x)+'</span><b>'+({toy:"인형",book:"그림책",badge:"별 카드",foodcard:"간식 그림"}[x]||x)+'</b></button>').join("")+'</div></div>'}
-function chooseSpot(x){if(!state.interaction||state.interaction.kind!=="spot"||state.transition)return;if(x!==state.story.area){state.interaction.showHint=true;state.feedback="괜찮아, "+AREA[state.story.area]+" 그림을 다시 찾아보자!";sound(false);render();return;}state.interaction=null;advance()}
-function chooseMatch(i){if(!state.interaction||state.transition)return;const a=ACT[state.interaction.kind];if(a.gesture!=="match")return;if(i!==a.correct){state.interaction.showHint=true;state.feedback="괜찮아, 반짝이는 그림을 찾아보자!";sound(false);render();return;}state.interaction=null;advance()}
+function chooseSpot(x){if(!state.interaction||state.interaction.kind!=="spot"||state.transition)return;if(x!==state.story.area){state.interaction.showHint=true;state.feedback="괜찮아, "+AREA[state.story.area]+" 그림을 다시 찾아보자!";sound(false);render();say(activityCue());return;}state.interaction=null;advance()}
+function chooseMatch(i){if(!state.interaction||state.transition)return;const a=ACT[state.interaction.kind];if(a.gesture!=="match")return;if(i!==a.correct){state.interaction.showHint=true;state.feedback="괜찮아, 반짝이는 그림을 찾아보자!";sound(false);render();say(activityCue());return;}state.interaction=null;advance()}
 // Places the existing activities in the illustrated environment rather than on floating cards.
 // A single tabletop tissue box is touched twice; the underlying two-hit activity is unchanged.
 function stagePoint(kind,i){
@@ -135,8 +146,8 @@ function board(){
  if(a.gesture==="spot")return spotBoard();
  if(a.gesture==="match")return matchBoard(a);
  return '<div class="activity-board placed-board '+a.gesture+'" aria-label="'+esc(a.title)+'">'+a.targets.map((_,i)=>{
-  const [x,y]=stagePoint(kind,i),done=hits.includes(i),queued=kind==="tissue"&&(done||i!==hits.length);
-  return '<button class="stage-hit scene-object '+(done?'hit-done':'')+'" data-hit="'+i+'" aria-label="'+esc(a.title)+' '+(i+1)+'" style="--x:'+x+'%;--y:'+y+'%" '+(done?"disabled":"")+(queued?" hidden":"")+'><span>'+svg(a.icons?.[i]||a.ic)+'</span>'+(a.gesture==='sequence'?'<i class="target-number">'+(i+1)+'</i>':(i===hits.length||kind==="tissue")?'<span class="tap-hint">'+prop("tap")+'</span>':'')+'</button>';
+  const [x,y]=stagePoint(kind,i),done=hits.includes(i),queued=kind==="tissue"&&(done||i!==hits.length),demo=!done&&i===a.targets.findIndex((_,j)=>!hits.includes(j));
+  return '<button class="stage-hit scene-object '+(done?'hit-done':'')+(demo?' demo-active':'')+'" data-hit="'+i+'" aria-label="'+esc(a.title)+' '+(i+1)+'" style="--x:'+x+'%;--y:'+y+'%" '+(done?"disabled":"")+(queued?" hidden":"")+'><span>'+svg(a.icons?.[i]||a.ic)+'</span>'+(a.gesture==='sequence'?'<i class="target-number">'+(i+1)+'</i>':'')+'<span class="tap-hint plus-demo" aria-hidden="true">'+prop("tap")+'</span>'+'</button>';
  }).join("")+'<div class="mini-dots" aria-label="행동 '+hits.length+' / '+a.count+'">'+a.targets.map((_,i)=>'<b class="'+(hits.includes(i)?'filled':'')+'"></b>').join("")+'</div>'+(a.gesture==="drag"?'<div class="drag-arrow" style="--drag-x:80%"><span>끌어 봐</span></div>':'')+'</div>';
 }
 function initialObject(st){
@@ -151,15 +162,15 @@ function activateObject(){
 }
 function activate(){
 if(state.transition||state.page!=="care")return;
-if(state.interaction){const a=ACT[state.interaction.kind];if(["spot","match"].includes(a.gesture)){state.interaction.showHint=true;render();return}const i=a.targets.findIndex((_,i)=>!state.interaction.hits.includes(i));if(i>=0)markHit(i);return}
+if(state.interaction){const a=ACT[state.interaction.kind];if(["spot","match"].includes(a.gesture)){state.interaction.showHint=true;render();say(activityCue());return}const i=a.targets.findIndex((_,i)=>!state.interaction.hits.includes(i));if(i>=0)markHit(i);return}
 const st=state.story.steps[state.step],a=ACT[st[0]];if(!a){advance();return;}
 state.interaction={kind:st[0],hits:[]};state.feedback=st[0]==="spot"?"어느 곳이 불편하다고 했지?":a.title;state.hint=false;clearTimeout(hintTimer);render();say("activity-"+st[0],a.hint);
 }
 function markHit(i){
 if(!state.interaction||state.transition)return;
 const a=ACT[state.interaction.kind];if(!Number.isInteger(i)||i<0||i>=a.count||state.interaction.hits.includes(i))return;
-if(a.gesture==="sequence"&&i!==state.interaction.hits.length){state.feedback="숫자 순서대로 천천히 눌러 보자!";sound(false);render();return;}state.interaction.hits.push(i);sound(true);const hit=document.querySelector('[data-hit="'+i+'"]');if(hit){hit.classList.add("hit-done");hit.disabled=true;if(state.interaction.kind==="tissue"){hit.hidden=true;const next=document.querySelector('[data-hit="'+(i+1)+'"]');if(next)next.hidden=false}}const dots=document.querySelectorAll(".mini-dots b");if(dots[i])dots[i].classList.add("filled");document.querySelector(".mini-dots")?.setAttribute("aria-label","행동 "+state.interaction.hits.length+" / "+a.count);
-if(state.interaction.hits.length===a.count){state.interaction=null;advance();}
+if(a.gesture==="sequence"&&i!==state.interaction.hits.length){state.feedback="반짝이는 그림부터 천천히 눌러 보자!";sound(false);render();say("plus-sequence");return;}state.interaction.hits.push(i);sound(true);clearTimeout(hintTimer);const hit=document.querySelector('[data-hit="'+i+'"]');if(hit){hit.classList.add("hit-done");hit.disabled=true;if(state.interaction.kind==="tissue"){hit.hidden=true;const next=document.querySelector('[data-hit="'+(i+1)+'"]');if(next)next.hidden=false}}const dots=document.querySelectorAll(".mini-dots b");if(dots[i])dots[i].classList.add("filled");document.querySelector(".mini-dots")?.setAttribute("aria-label","행동 "+state.interaction.hits.length+" / "+a.count);
+if(state.interaction.hits.length===a.count){state.interaction=null;advance();}else{document.querySelectorAll(".demo-active").forEach(el=>el.classList.remove("demo-active"));document.querySelector("[data-hit=\""+a.targets.findIndex((_,j)=>!state.interaction.hits.includes(j))+"\"]")?.classList.add("demo-active");armIdle();}
 }
 let pointing=null;
 view.addEventListener("pointerdown",e=>{const hit=e.target.closest("[data-hit]");if(!hit||!state.interaction)return;pointing={x:e.clientX,y:e.clientY,index:+hit.dataset.hit,kind:state.interaction.kind};try{hit.setPointerCapture(e.pointerId)}catch{}});
@@ -183,7 +194,7 @@ function care(){
  '<section class="choices"><button class="choice primary stitched '+(state.hint?"pulse":"")+'" data-action="care" '+(state.transition?'disabled':'')+'><span class="tool-art">'+svg(st[0])+'</span><span class="choice-copy"><b>'+esc(primaryLabel)+'</b></span></button>'+
  '<button class="choice encouragement" data-action="cheer" '+(state.transition?'disabled':'')+'><span class="tool-art">'+svg("heart")+'</span><span class="choice-copy"><b>'+esc(f.name)+' 응원하기</b></span></button></section>'+
  '<div class="bottom-line"><button data-action="story-back" class="small-btn">'+svg("back")+'이야기 선택</button><span class="play-footnote">동화 속 돌봄 놀이</span></div></section></article>';
- if(!state.transition&&!state.interaction){hintTimer=setTimeout(()=>{if(state.page==="care"&&!state.transition&&!state.interaction){state.hint=true;document.querySelector(".primary")?.classList.add("pulse");const help=document.querySelector(".action-label span");if(help)help.textContent="빛나는 그림을 눌러 봐!"}},8500)}
+ armIdle();
 }
 function done(){const f=state.friend,s=state.story;
  view.innerHTML='<article class="storybook-play reward-play"><section class="complete garden storybook-stage"><div class="clinic-decor" aria-hidden="true"></div>'+
@@ -199,45 +210,46 @@ const all=ALL().filter(x=>albumFriend==="all"||x.f.id===albumFriend);
 view.innerHTML='<div class="album-head"><h2>친구들의 추억 앨범</h2><p>'+completed()+' / '+total()+' 이야기를 함께했어요!</p></div><div class="album-filters">'+[{id:"all",name:"모두"},...FRIENDS].map(f=>'<button data-album-filter="'+f.id+'" class="'+(albumFriend===f.id?'selected':'')+'">'+f.name+'</button>').join("")+'</div><div class="album-grid">'+all.map(({f,s})=>{const yes=Boolean(persisted.album[key(f,s)]);return '<button class="album-card '+(yes?'earned':'not-yet')+'" data-album="'+key(f,s)+'" aria-label="'+f.name+' '+s.title+' '+(yes?'완성':'아직')+'"><div class="album-art">'+animal(f,yes?'delighted':'idle')+'<span class="stamp">'+(s.area?prop(s.area):svg(s.icon))+'</span></div><b>'+f.name+'</b><small>'+s.title+'</small><span class="album-state">'+(yes?'함께했어요':'함께 놀아요')+'</span></button>'}).join("")+'</div>'+btn("마을로 돌아가기","home",'data-action="home"',"back-btn");
 }
 function render(){clearTimeout(hintTimer);document.body.dataset.page=state.page;controls();if(state.page==="home")home();else if(state.page==="browse")browse();else if(state.page==="stories")stories();else if(state.page==="category")categoryPage();else if(state.page==="care")care();else if(state.page==="done")done();else if(state.page==="album")album();window.scrollTo(0,0);document.body.dataset.page=state.page;}
-function begin(f,s,step=0){state.friend=f;state.story=s;state.step=step;persisted.active={friend:f.id,story:s.id,step};save();go("care");if(step===0){state.feedback=s.intro;render()}const st=s.steps[step];say(step===0?key(f,s)+"-intro":key(f,s)+"-"+step+"-prompt",step===0?s.intro:st[2]);}
+function begin(f,s,step=0){state.friend=f;state.story=s;state.step=step;persisted.active={friend:f.id,story:s.id,step};save();go("care");readyStep();if(step===0)state.feedback=s.intro;render();stepVoice(step===0);}
 function advance(){
 if(state.page!=="care"||state.transition)return;
 clearTimeout(hintTimer);const f=state.friend,s=state.story,k=key(f,s),st=s.steps[state.step];state.transition=true;state.feedback=st[3];state.hint=false;sound(true);render();say(k+"-"+state.step+"-reaction",st[3]);
 stepTimer=setTimeout(()=>{
 if(state.page!=="care"||!state.transition)return;
-if(state.step===2){persisted.album[k]=true;persisted.active=null;save();go("done");say("done");}
-else{state.step++;persisted.active={friend:f.id,story:s.id,step:state.step};save();state.transition=false;state.interaction=null;state.feedback="";render();say(k+"-"+state.step+"-prompt",s.steps[state.step][2]);}
+if(state.step===2){persisted.album[k]=true;persisted.active=null;save();go("done");if(persisted.voice)listen();}
+else{state.step++;persisted.active={friend:f.id,story:s.id,step:state.step};save();state.transition=false;state.feedback="";readyStep();render();stepVoice();}
 },persisted.voice?Math.min(10000,Math.max(1500,Math.ceil((VOICE[k+"-"+state.step+"-reaction"]?.duration||1.2)*1000+250))):1000);
 }
-function action(a){if(a==="home"){currentCategory=null;homeMode="friends";go("home");say("welcome")}
-else if(a==="browse-friends"){homeMode="friends";go("browse");say("choose")}else if(a==="browse-symptoms"||a==="symptom-jump"){homeMode="symptoms";go("browse");say("choose")}else if(a==="voice-home"){$("voiceToggle").click();render()}else if(a==="settings"){openSettings()} else if(a==="album"){go("album");say("album")}
-else if(a==="story-back"){if(currentCategory){go("category");say("choose")}else if(state.friend){go("stories");say("choose")}else go("home")}
+function action(a){if(a==="home"){currentCategory=null;homeMode="friends";go("home");if(persisted.voice)listen()}
+else if(a==="browse-friends"){homeMode="friends";go("browse");if(persisted.voice)listen()}else if(a==="browse-symptoms"||a==="symptom-jump"){homeMode="symptoms";go("browse");if(persisted.voice)listen()}else if(a==="voice-home"){listen()}else if(a==="settings"){openSettings()} else if(a==="album"){go("album");if(persisted.voice)listen()}
+else if(a==="story-back"){if(currentCategory){go("category");if(persisted.voice)listen()}else if(state.friend){go("stories");if(persisted.voice)listen()}else go("home")}
 else if(a==="recommend"){const all=ALL(),todo=all.filter(({f,s})=>!persisted.album[key(f,s)]),pool=todo.length?todo:all;const day=Math.floor(Date.now()/86400000),pick=pool[day%pool.length];if(pick){currentCategory=null;begin(pick.f,pick.s)}}
 else if(a==="care")activate();
 else if(a==="start-object")activateObject();
 else if(a==="cheer"&&!state.transition){state.feedback=COMMON.cheer;state.hint=!state.interaction;sound(false);render();say("cheer")}
-else if(a==="repeat"&&state.page==="care"){if(state.transition)say(key(state.friend,state.story)+"-"+state.step+"-reaction");else if(state.interaction){say("activity-"+state.interaction.kind,ACT[state.interaction.kind].hint)}else{state.feedback="";render();const k=key(state.friend,state.story);say(state.step===0?k+"-intro":k+"-"+state.step+"-prompt",state.step===0?state.story.intro:state.story.steps[state.step][2])}}
+else if(a==="repeat"){listen()}
 else if(a==="restart"&&state.friend&&state.story)begin(state.friend,state.story);
 else if(a==="resume"){let x=persisted.active,f=x&&findFriend(x.friend),s=f&&findStory(f,x.story);if(s&&Number.isInteger(x.step)&&x.step>=0&&x.step<3)begin(f,s,x.step);}}
 view.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;
-if(b.dataset.homeMode){homeMode=b.dataset.homeMode;render();return} if(b.dataset.spot!==undefined)chooseSpot(b.dataset.spot);else if(b.dataset.match!==undefined)chooseMatch(+b.dataset.match);else if(b.dataset.category){currentCategory=b.dataset.category;go("category");say("choose")}
+if(b.dataset.homeMode){homeMode=b.dataset.homeMode;resetTimers();idleUsed=false;render();if(persisted.voice)listen();return} if(b.dataset.spot!==undefined)chooseSpot(b.dataset.spot);else if(b.dataset.match!==undefined)chooseMatch(+b.dataset.match);else if(b.dataset.category){currentCategory=b.dataset.category;go("category");if(persisted.voice)listen()}
 else if(b.dataset.albumFilter){albumFriend=b.dataset.albumFilter;render()}
 else if(b.dataset.case){const found=ALL().find(({f,s})=>key(f,s)===b.dataset.case);if(found)begin(found.f,found.s)}
 else if(b.dataset.hit!==undefined)markHit(+b.dataset.hit);else if(b.dataset.action)action(b.dataset.action);
-else if(b.dataset.friend){currentCategory=null;state.friend=findFriend(b.dataset.friend);go("stories");say("choose")}
+else if(b.dataset.friend){currentCategory=null;state.friend=findFriend(b.dataset.friend);go("stories");if(persisted.voice)listen()}
 else if(b.dataset.story){const s=findStory(state.friend,b.dataset.story);if(s)begin(state.friend,s)}
 else if(b.dataset.album){for(const f of FRIENDS){const s=f.stories.find(s=>key(f,s)===b.dataset.album);if(s){begin(f,s);break}}}
 });
-$("home").onclick=()=>action("home");$("albumBtn").onclick=()=>action("album");$("voiceToggle").onclick=()=>{persisted.voice=!persisted.voice;save();controls();if(!persisted.voice)stopVoice();else if(state.page==="care")action("repeat");else if(state.page==="home")say("welcome")};$("musicToggle").onclick=()=>{persisted.music=!persisted.music;save();controls();syncMusic()};
-function updateSettings(){const d=$("settingsDialog");if(!d)return;for(const [id,k] of [["settingsVoice","voice"],["settingsMusic","music"]]){const b=$(id);b.setAttribute("aria-pressed",String(persisted[k]));b.querySelector("strong").textContent=persisted[k]?"켜짐":"꺼짐";}}
-function openSettings(){updateSettings();$("settingsDialog").showModal();}
+$("home").onclick=()=>action("home");$("albumBtn").onclick=()=>action("album");$("voiceToggle").onclick=listen;$("musicToggle").onclick=()=>{persisted.music=!persisted.music;save();controls();syncMusic()};
+function updateSettings(){const d=$("settingsDialog");if(!d)return;for(const [id,k] of [["settingsVoice","voice"],["settingsMusic","music"],["settingsSfx","sfx"]]){const b=$(id);b.setAttribute("aria-pressed",String(persisted[k]));b.querySelector("strong").textContent=persisted[k]?"켜짐":"꺼짐";}}
+function openSettings(){stopVoice();clearTimeout(hintTimer);updateSettings();$("settingsDialog").showModal();}
 $("settingsBtn").onclick=openSettings;
-$("settingsVoice").onclick=()=>{$("voiceToggle").click();updateSettings();if(state.page==="home")render()};
+$("settingsVoice").onclick=()=>{persisted.voice=!persisted.voice;save();controls();if(!persisted.voice)stopVoice();updateSettings();if(state.page==="home")render()};$("settingsSfx").onclick=()=>{persisted.sfx=!persisted.sfx;save();updateSettings()};
 $("settingsMusic").onclick=()=>{$("musicToggle").click();updateSettings()};
-$("settingsClose").onclick=()=>$("settingsDialog").close();
+$("settingsClose").onclick=()=>$("settingsDialog").close();$("settingsDialog").addEventListener("close",()=>armIdle());
 $("settingsDialog").addEventListener("click",e=>{if(e.target===$("settingsDialog"))$("settingsDialog").close()});
 document.querySelectorAll("[data-icon]").forEach(el=>el.innerHTML=icon(el.dataset.icon));
 render();
+if(persisted.voice&&navigator.userActivation?.hasBeenActive)listen();
 if(location.protocol!=="file:"&&"serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
 
